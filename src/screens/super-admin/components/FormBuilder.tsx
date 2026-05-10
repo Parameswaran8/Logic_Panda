@@ -1,4 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { motion } from 'framer-motion';
+import { useParams } from 'react-router-dom';
+import { serverTimestamp } from 'firebase/firestore';
+import { formsService } from '@services/firebase/forms.service';
+import type { NormalizedForm } from '@services/firebase/forms.service';
+import { useAuth } from '@context/AuthContext';
 import { 
   Plus, 
   Trash2, 
@@ -19,6 +25,7 @@ import {
   X,
   PlusCircle,
   MoveHorizontal,
+  Move,
   User,
   Mail,
   MapPin,
@@ -57,8 +64,43 @@ import {
   Wand2,
   FileCheck,
   ClipboardCheck,
-  Layers
+  Layers,
+  Database,
+  Search,
+  Home,
+  Bell,
+  Camera,
+  Check,
+  ChevronUp,
+  Download,
+  Edit,
+  ExternalLink,
+  Folder,
+  HelpCircle,
+  Info,
+  Link,
+  MessageSquare,
+  MoreHorizontal,
+  Music,
+  Paperclip,
+  PieChart,
+  Play,
+  Share,
+  Trash,
+  Award,
+  Briefcase,
+  ToggleRight,
+  Cloud,
+  Coffee,
+  Globe,
+  Map,
+  Smartphone,
+  TrendingUp,
+  Wallet,
+  Sun,
+  Moon
 } from 'lucide-react';
+import * as AllIcons from 'lucide-react';
 
 interface FormField {
   id: string;
@@ -178,12 +220,14 @@ interface FormSection {
   id: string;
   title: string;
   fields: FormField[];
+  icon?: string;
 }
 
 interface FormScreen {
   id: string;
   name: string;
   sections: FormSection[];
+  icon?: string;
 }
 
 const ELEMENT_TYPES = [
@@ -210,6 +254,7 @@ const ELEMENT_TYPES = [
     { type: 'file', label: 'File Upload', icon: <Upload size={18} /> },
     { type: 'time', label: 'Time', icon: <Clock3 size={18} /> },
     { type: 'spinner', label: 'Spinner', icon: <RefreshCw size={18} /> },
+    { type: 'switch', label: 'Switch', icon: <ToggleRight size={18} /> },
     { type: 'submit', label: 'Submit', icon: <MousePointerClick size={18} /> },
   ]},
   { category: 'Survey Elements', items: [
@@ -228,35 +273,59 @@ const ELEMENT_TYPES = [
   ]}
 ];
 
-const LUCIDE_ICONS: { [key: string]: any } = {
-  User, Mail, MapPin, Phone, Clock, PenTool, ShoppingCart, Star, BarChart3, 
-  Minus, Maximize2, FileText, AlignLeft, Hash, ImageIcon, MousePointerClick, 
-  CalendarCheck, Circle, Clock3, RefreshCw, Columns, SeparatorHorizontal, 
-  ArrowDownCircle, Lock, CloudUpload, Printer, RotateCcw, Heart, Zap, Flag, 
-  Shield, Lightbulb, Wand2, FileCheck, ClipboardCheck, Layers, Type, List, CheckSquare, Calendar, Upload
-};
+const LUCIDE_ICONS: { [key: string]: any } = {};
+Object.keys(AllIcons).forEach(key => {
+  const icon = (AllIcons as any)[key];
+  if (typeof icon === 'function' || (typeof icon === 'object' && icon.$$typeof)) {
+    // Strictly include components that start with uppercase and are likely icons
+    // Exclude known non-icon exports from lucide-react
+    const nonIconExports = ['createLucideIcon', 'LucideReact', 'Icon', 'LucideIcon', 'LucideProps', 'default', 'React'];
+    if (/^[A-Z]/.test(key) && !nonIconExports.includes(key) && key.length > 2) {
+      LUCIDE_ICONS[key] = icon;
+    }
+  }
+});
+
+const DEFAULT_SCREENS: FormScreen[] = [
+  {
+    id: 'screen-1',
+    name: 'Welcome Screen',
+    sections: [
+      {
+        id: 'section-1',
+        title: 'General Information',
+        fields: [
+          { id: 'field-1', type: 'heading', label: 'Welcome!', subheader: 'Please fill out the form below', placeholder: '', required: false, alignment: 'left', size: 'large', imageAlign: 'left', verticalAlign: 'middle', imageWidth: 70 }
+        ]
+      }
+    ]
+  }
+];
 
 const FormBuilder: React.FC = () => {
-  const [screens, setScreens] = useState<FormScreen[]>([
-    {
-      id: 'screen-1',
-      name: 'Welcome Screen',
-      sections: [
-        {
-          id: 'section-1',
-          title: 'General Information',
-          fields: [
-            { id: 'field-1', type: 'heading', label: 'Welcome!', subheader: 'Please fill out the form below', placeholder: '', required: false, alignment: 'left', size: 'large', imageAlign: 'left', verticalAlign: 'middle', imageWidth: 70 }
-          ]
-        }
-      ]
-    }
-  ]);
+  const { formType } = useParams<{ formType: string }>();
+  const { profile } = useAuth();
+  const [isSaving, setIsSaving] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+  const [screens, setScreens] = useState<FormScreen[]>(DEFAULT_SCREENS);
 
   const [activeScreenId, setActiveScreenId] = useState('screen-1');
-  const [isElementsOpen, setIsElementsOpen] = useState(true);
+  const [isElementsOpen, setIsElementsOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<'BASIC' | 'PAYMENTS' | 'WIDGETS'>('BASIC');
-  const [selectedField, setSelectedField] = useState<FormField | null>(null);
+  const [selectedFieldId, setSelectedFieldId] = useState<string | null>(null);
+  
+  const selectedField = useMemo(() => {
+    if (!selectedFieldId) return null;
+    for (const screen of screens) {
+      for (const section of screen.sections) {
+        const field = section.fields.find(f => f.id === selectedFieldId);
+        if (field) return field;
+      }
+    }
+    return null;
+  }, [screens, selectedFieldId]);
+
   const [selectedTab, setSelectedTab] = useState('GENERAL');
   const [draggedScreenIndex, setDraggedScreenIndex] = useState<number | null>(null);
   const [hoveredScreenId, setHoveredScreenId] = useState<string | null>(null);
@@ -264,8 +333,67 @@ const FormBuilder: React.FC = () => {
   const [draggedFromSectionId, setDraggedFromSectionId] = useState<string | null>(null);
   const [isWidgetModalOpen, setIsWidgetModalOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [previewValues, setPreviewValues] = useState<Record<string, any>>({});
   const [previewScreenIndex, setPreviewScreenIndex] = useState(0);
   const [showFieldDetails, setShowFieldDetails] = useState(false);
+  const [isIconModalOpen, setIsIconModalOpen] = useState(false);
+  const [activeIconTarget, setActiveIconTarget] = useState<{ id: string, type: 'screen' | 'section' } | null>(null);
+  const [iconSearchTerm, setIconSearchTerm] = useState('');
+  const [iconDisplayCount, setIconDisplayCount] = useState(60);
+
+  useEffect(() => {
+    const loadForm = async () => {
+      if (!formType) return;
+      
+      setIsLoading(true);
+      try {
+        const savedForm = await formsService.getForm(formType);
+        if (savedForm && savedForm.structure) {
+          // Reconstruct the screens array from normalized structure
+          const inflatedScreens: FormScreen[] = savedForm.structure.screenIds.map(screenId => {
+            const screenData = savedForm.structure.screens[screenId];
+            if (!screenData) return null;
+
+            return {
+              id: screenData.id,
+              name: screenData.name,
+              icon: screenData.icon,
+              sections: (screenData.sectionIds || []).map(sectionId => {
+                const sectionData = savedForm.structure.sections[sectionId];
+                if (!sectionData) return null;
+
+                return {
+                  id: sectionData.id,
+                  title: sectionData.title,
+                  icon: sectionData.icon,
+                  fields: (sectionData.fieldIds || []).map(fieldId => savedForm.structure.fields[fieldId]).filter(Boolean)
+                };
+              }).filter(Boolean) as FormSection[]
+            };
+          }).filter(Boolean) as FormScreen[];
+
+          if (inflatedScreens.length > 0) {
+            setScreens(inflatedScreens);
+            setActiveScreenId(inflatedScreens[0].id);
+          } else {
+            setScreens(DEFAULT_SCREENS);
+            setActiveScreenId(DEFAULT_SCREENS[0].id);
+          }
+        } else {
+          setScreens(DEFAULT_SCREENS);
+          setActiveScreenId(DEFAULT_SCREENS[0].id);
+        }
+        setSelectedFieldId(null);
+      } catch (error) {
+        console.error('Error loading form:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    loadForm();
+  }, [formType]);
 
   const addScreen = () => {
     const newScreen = { id: `screen-${Math.random().toString(36).substr(2, 5)}`, name: `New Screen ${screens.length + 1}`, sections: [] };
@@ -381,7 +509,7 @@ const FormBuilder: React.FC = () => {
         fields: section.fields.filter(field => field.id !== id)
       }))
     })));
-    if (selectedField?.id === id) setSelectedField(null);
+    if (selectedField?.id === id) setSelectedFieldId(null);
   };
 
   const handleElementClick = (type: string, label: string) => {
@@ -416,6 +544,7 @@ const FormBuilder: React.FC = () => {
             if (type === 'file') { newField.subheader = 'Type a sublabel'; newField.buttonText = 'Browse Files'; newField.fileTypes = 'pdf, doc, docx, xls, xlsx, csv, txt, rtf, html, zip, mp3, wma, mpg, flv, avi, jpg, jpeg, png, gif'; newField.maxFileSize = 10854; newField.minFileSize = 0; newField.validateFileSize = 'Yes'; newField.alignment = 'top'; }
             if (type === 'time') { newField.subheader = 'Hour Minutes'; newField.timeFormat = 'AM/PM'; newField.limitTimePeriod = 'BOTH'; newField.hourLabel = 'Hour'; newField.minutesLabel = 'Minutes'; newField.untilText = 'Until'; newField.alignment = 'top'; }
             if (type === 'dropdown') { newField.subheader = 'Type a sublabel'; newField.options = 'Option 1\nOption 2\nOption 3'; newField.dynamicWidth = true; newField.visibleOptions = 1; }
+            if (type === 'switch') { newField.label = 'Switch'; newField.subheader = 'Type a sublabel'; newField.options = 'ON\nOFF'; }
             if (type === 'radio') { newField.options = 'Type option 1\nType option 2\nType option 3\nType option 4'; newField.otherOptionText = 'Other'; }
             if (type === 'checkbox') { newField.options = 'Type option 1\nType option 2\nType option 3\nType option 4'; newField.otherOptionText = 'Other'; newField.defaultCheckboxes = []; }
             if (type === 'heading') { newField.subheader = 'Type a subheader'; newField.imageAlign = 'left'; newField.verticalAlign = 'middle'; newField.imageWidth = 70; newField.alignment = 'left'; }
@@ -557,7 +686,7 @@ const FormBuilder: React.FC = () => {
       }))
     })));
     
-    setSelectedField(prev => prev ? { ...prev, id: newId } : null);
+    setSelectedFieldId(newId);
   };
 
   const validateUniqueName = () => {
@@ -579,6 +708,25 @@ const FormBuilder: React.FC = () => {
         section.id === id ? { ...section, title } : section
       )
     })));
+  };
+
+  const updateSectionIcon = (id: string, icon: string) => {
+    setScreens(prev => prev.map(screen => ({
+      ...screen,
+      sections: screen.sections.map(section => 
+        section.id === id ? { ...section, icon } : section
+      )
+    })));
+    setIsIconModalOpen(false);
+    setActiveIconTarget(null);
+  };
+
+  const updateScreenIcon = (id: string, icon: string) => {
+    setScreens(prev => prev.map(screen => 
+      screen.id === id ? { ...screen, icon } : screen
+    ));
+    setIsIconModalOpen(false);
+    setActiveIconTarget(null);
   };
 
   const updateScreenName = (id: string, name: string) => {
@@ -604,7 +752,6 @@ const FormBuilder: React.FC = () => {
         fields: sec.fields.map(f => f.id === id ? { ...f, ...updates } : f)
       }))
     })));
-    if (selectedField?.id === id) setSelectedField({ ...selectedField, ...updates });
   };
 
   const renderPreviewField = (field: FormField) => {
@@ -628,13 +775,86 @@ const FormBuilder: React.FC = () => {
       case 'textarea':
         return <textarea placeholder={field.placeholder || field.label} style={{ ...DummyInputStyle, pointerEvents: 'auto', minHeight: '120px', backgroundColor: '#fff' }} />;
       case 'dropdown':
+        const isOpen = openDropdownId === field.id;
+        const selectedValue = previewValues[field.id] || field.defaultValue || '';
         return (
-          <div style={{ position: 'relative' }}>
-            <select style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', appearance: 'none', height: '45px' }}>
-              <option value="">{field.placeholder || 'Select an option'}</option>
-              {field.options?.split('\n').map((opt, i) => <option key={i} value={opt}>{opt}</option>)}
-            </select>
-            <ChevronDown size={16} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none' }} />
+          <div style={{ position: 'relative', width: '100%' }}>
+            <div 
+              onClick={(e) => {
+                e.stopPropagation();
+                setOpenDropdownId(isOpen ? null : field.id);
+              }}
+              style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', height: '48px', display: 'flex', alignItems: 'center', cursor: 'pointer', justifyContent: 'space-between', padding: '0 16px', border: isOpen ? '1px solid #99c12a' : '1px solid #e2e8f0', borderRadius: '12px', boxShadow: isOpen ? '0 0 0 4px rgba(153, 193, 42, 0.1)' : 'none', transition: 'all 0.2s' }}
+            >
+              <span style={{ color: selectedValue ? '#334155' : '#94a3b8', fontWeight: '600' }}>
+                {selectedValue || field.placeholder || 'Please Select'}
+              </span>
+              <ChevronDown size={18} color={isOpen ? '#99c12a' : '#94a3b8'} style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0)', transition: 'transform 0.2s' }} />
+            </div>
+            
+            {isOpen && (
+              <div style={{ 
+                position: 'absolute', 
+                top: 'calc(100% + 8px)', 
+                left: 0, 
+                right: 0, 
+                backgroundColor: 'white', 
+                borderRadius: '16px', 
+                boxShadow: '0 20px 40px -12px rgba(0,0,0,0.15)', 
+                border: '1px solid #f1f5f9', 
+                zIndex: 100,
+                padding: '8px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '2px',
+                maxHeight: '250px',
+                overflowY: 'auto'
+              }}>
+                {(field.options || 'Option 1\nOption 2\nOption 3').split('\n').map((opt, i) => (
+                  <div 
+                    key={i} 
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPreviewValues(prev => ({ ...prev, [field.id]: opt }));
+                      setOpenDropdownId(null);
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = '#99c12a';
+                      e.currentTarget.style.color = 'white';
+                      e.currentTarget.style.fontWeight = '700';
+                      const checkIcon = e.currentTarget.querySelector('svg');
+                      if (checkIcon) checkIcon.setAttribute('stroke', 'white');
+                    }}
+                    onMouseLeave={(e) => {
+                      const isItemChecked = opt === selectedValue;
+                      e.currentTarget.style.backgroundColor = isItemChecked ? '#99c12a' : 'transparent';
+                      e.currentTarget.style.color = isItemChecked ? 'white' : '#475569';
+                      e.currentTarget.style.fontWeight = isItemChecked ? '700' : '500';
+                      const checkIcon = e.currentTarget.querySelector('svg');
+                      if (checkIcon) checkIcon.setAttribute('stroke', isItemChecked ? 'white' : '#475569');
+                    }}
+                    style={{ 
+                      padding: '12px 16px', 
+                      borderRadius: '10px', 
+                      cursor: 'pointer', 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: '12px',
+                      backgroundColor: opt === selectedValue ? '#99c12a' : 'transparent',
+                      color: opt === selectedValue ? 'white' : '#475569',
+                      fontSize: '0.95rem',
+                      fontWeight: opt === selectedValue ? '700' : '500',
+                      transition: 'all 0.15s ease'
+                    }}
+                  >
+                    <div style={{ width: '20px', display: 'flex', alignItems: 'center' }}>
+                      {opt === selectedValue && <Check size={18} strokeWidth={3} />}
+                    </div>
+                    {opt}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         );
       case 'checkbox':
@@ -686,6 +906,74 @@ const FormBuilder: React.FC = () => {
         return (
           <div style={{ display: 'flex', gap: '8px' }}>
             {[1, 2, 3, 4, 5].map(n => <Star key={n} size={28} color="#d1d5db" />)}
+          </div>
+        );
+      case 'address':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {(field.showAddressFields || ['Street Address', 'Street Address 2', 'City', 'State', 'Postal/Zip Code', 'Country']).includes('Street Address') && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <input style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', height: '45px' }} placeholder="Street Address" />
+                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{field.subLabels?.[0] || 'Street Address'}</span>
+              </div>
+            )}
+            {(field.showAddressFields || ['Street Address', 'Street Address 2', 'City', 'State', 'Postal/Zip Code', 'Country']).includes('Street Address 2') && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <input style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', height: '45px' }} placeholder="Street Address Line 2" />
+                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{field.subLabels?.[1] || 'Street Address Line 2'}</span>
+              </div>
+            )}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              {(field.showAddressFields || ['Street Address', 'Street Address 2', 'City', 'State', 'Postal/Zip Code', 'Country']).includes('City') && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <input style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', height: '45px' }} placeholder="City" />
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{field.subLabels?.[2] || 'City'}</span>
+                </div>
+              )}
+              {(field.showAddressFields || ['Street Address', 'Street Address 2', 'City', 'State', 'Postal/Zip Code', 'Country']).includes('State') && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {field.stateOptionType === 'dropdown' ? (
+                    <div style={{ position: 'relative' }}>
+                      <select style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', height: '45px', appearance: 'none' }}>
+                        <option value="">Select State</option>
+                      </select>
+                      <ChevronDown size={16} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none' }} />
+                    </div>
+                  ) : (
+                    <input style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', height: '45px' }} placeholder="State" />
+                  )}
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{field.subLabels?.[3] || 'State / Province'}</span>
+                </div>
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              {(field.showAddressFields || ['Street Address', 'Street Address 2', 'City', 'State', 'Postal/Zip Code', 'Country']).includes('Postal/Zip Code') && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <input style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', height: '45px' }} placeholder="Postal / Zip Code" />
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{field.subLabels?.[4] || 'Postal / Zip Code'}</span>
+                </div>
+              )}
+              {(field.showAddressFields || ['Street Address', 'Street Address 2', 'City', 'State', 'Postal/Zip Code', 'Country']).includes('Country') && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ position: 'relative' }}>
+                    <select style={{ ...DummyInputStyle, pointerEvents: 'auto', backgroundColor: '#fff', height: '45px', appearance: 'none' }}>
+                      <option value="">Please Select</option>
+                    </select>
+                    <ChevronDown size={16} style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af', pointerEvents: 'none' }} />
+                  </div>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{field.subLabels?.[5] || 'Country'}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      case 'switch':
+        return (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <div style={{ width: '50px', height: '26px', backgroundColor: '#e2e8f0', borderRadius: '13px', position: 'relative', cursor: 'pointer', transition: 'all 0.3s ease' }}>
+              <div style={{ position: 'absolute', top: '3px', left: '3px', width: '20px', height: '20px', backgroundColor: 'white', borderRadius: '50%', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }} />
+            </div>
+            <span style={{ fontSize: '1rem', color: '#475569', fontWeight: '500' }}>{field.options?.split('\n')[1] || 'OFF'}</span>
           </div>
         );
       case 'divider':
@@ -791,22 +1079,136 @@ const FormBuilder: React.FC = () => {
       return <span key={i}>{part}</span>;
     }).filter(Boolean);
   };
+  const handleSaveForm = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+    try {
+      const normalizedForm: NormalizedForm = {
+        metadata: {
+          id: formType || 'custom-form',
+          name: formType ? (formType === 'registration' ? 'Registration Form' : 'Team Form') : 'Custom Form',
+          status: 'draft',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          authorId: profile?.uid || 'anonymous',
+          formType: formType || 'custom'
+        },
+        structure: {
+          screenIds: screens.map(s => s.id),
+          screens: {},
+          sections: {},
+          fields: {}
+        }
+      };
+
+      screens.forEach(screen => {
+        normalizedForm.structure.screens[screen.id] = {
+          id: screen.id,
+          name: screen.name,
+          icon: screen.icon || null,
+          sectionIds: screen.sections.map(sec => sec.id)
+        };
+
+        screen.sections.forEach(section => {
+          normalizedForm.structure.sections[section.id] = {
+            id: section.id,
+            title: section.title,
+            icon: section.icon || null,
+            fieldIds: section.fields.map(f => f.id)
+          };
+
+          section.fields.forEach(field => {
+            // Remove undefined values from field object
+            const sanitizedField = Object.fromEntries(
+              Object.entries(field).filter(([_, v]) => v !== undefined)
+            );
+            normalizedForm.structure.fields[field.id] = sanitizedField;
+          });
+        });
+      });
+
+      await formsService.saveForm(normalizedForm);
+      setShowToast(true);
+      setTimeout(() => setShowToast(false), 3000);
+    } catch (error) {
+      console.error('Error saving form:', error);
+      alert('Failed to save form.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
 
   return (
-    <div style={{ 
-      display: 'grid', 
-      gridTemplateColumns: `${isElementsOpen ? '320px' : '64px'} 1fr ${selectedField ? '320px' : '0px'}`, 
-      gap: selectedField ? '24px' : '0px', 
-      height: 'calc(100vh - 190px)', 
-      transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-      overflow: 'hidden'
-    }}>
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', position: 'relative' }}>
+      {/* Toast Notification */}
+      {showToast && (
+        <div style={{ 
+          position: 'fixed', 
+          top: '20px', 
+          right: '20px', 
+          backgroundColor: '#10b981', 
+          color: 'white', 
+          padding: '12px 24px', 
+          borderRadius: '12px', 
+          boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '10px',
+          animation: 'slideIn 0.3s ease-out'
+        }}>
+          <div style={{ backgroundColor: 'rgba(255,255,255,0.2)', borderRadius: '50%', padding: '4px' }}>
+            <Check size={16} strokeWidth={3} />
+          </div>
+          <span style={{ fontWeight: '600' }}>Form Saved Successfully!</span>
+        </div>
+      )}
+
+      <style>
+        {`
+          @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+          }
+        `}
+      </style>
+
+      {/* Page Header */}
+      <div style={{ marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h1 style={{ fontSize: '1rem', fontWeight: '800', color: formType ? '#6b7280' : '#111827' }}>Form Builder</h1>
+          {formType && (
+            <>
+              <span style={{ color: '#9ca3af', fontSize: '0.9rem' }}>&gt;</span>
+              <h1 style={{ fontSize: '1rem', fontWeight: '800', color: '#111827' }}>
+                {formType === 'registration' ? 'Registration Form' : formType === 'team' ? 'Team Form' : formType.charAt(0).toUpperCase() + formType.slice(1) + ' Form'}
+              </h1>
+            </>
+          )}
+        </div>
+        <button className="btn btn-primary" style={{ padding: '8px 16px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Plus size={16} /> Create NEW
+        </button>
+      </div>
+
+      <div style={{ 
+        display: 'grid', 
+        flex: 1,
+        gridTemplateColumns: `${isElementsOpen ? '320px' : '64px'} 1fr ${selectedField ? '320px' : '0px'}`, 
+        gap: '24px', 
+        minHeight: '75vh',
+        maxHeight: '88vh',
+        overflowY: 'auto',
+        transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+        paddingRight: '4px' // Space for scrollbar
+      }}>
       {/* Sidebar Elements */}
       <div style={{ backgroundColor: 'white', borderRadius: '16px', border: '1px solid #e5e7eb', display: 'flex', flexDirection: 'column', transition: 'all 0.3s ease', overflow: 'hidden', minWidth: isElementsOpen ? '320px' : '64px' }}>
         <div style={{ padding: '20px', borderBottom: '1px solid #f3f4f6', display: 'flex', flexDirection: 'column', height: isElementsOpen ? 'auto' : '64px', justifyContent: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: isElementsOpen ? 'space-between' : 'center', marginBottom: isElementsOpen ? '16px' : '0' }}>
             {isElementsOpen && <h3 style={{ ...sectionHeaderStyle, color: '#111827', fontSize: '0.8rem' }}>Form Elements</h3>}
-            <button onClick={() => { setIsElementsOpen(!isElementsOpen); if (!isElementsOpen) setSelectedField(null); }} style={toggleBtnStyle}>{isElementsOpen ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}</button>
+            <button onClick={() => { setIsElementsOpen(!isElementsOpen); if (!isElementsOpen) setSelectedFieldId(null); }} style={toggleBtnStyle}>{isElementsOpen ? <ChevronLeft size={14} /> : <ChevronRight size={14} />}</button>
           </div>
           {isElementsOpen && (
             <div style={{ display: 'flex', borderBottom: '1px solid #f3f4f6', margin: '0 -20px -20px -20px', padding: '0 20px' }}>
@@ -866,22 +1268,73 @@ const FormBuilder: React.FC = () => {
 
       {/* Canvas Column */}
       <div style={{ backgroundColor: 'white', borderRadius: '16px', border: '1px solid #e5e7eb', display: 'grid', gridTemplateRows: '64px 48px 1fr', flex: 1, minWidth: 0, height: '100%', overflow: 'hidden' }}>
-        <div style={{ padding: '16px 24px', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ padding: '16px 24px', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', position: 'relative' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}><span style={{ fontWeight: '700', fontSize: '0.9rem', color: '#111827' }}>Form Canvas</span></div>
+          {isLoading && (
+            <div style={{ 
+              position: 'absolute', 
+              bottom: '-1px', 
+              left: 0, 
+              width: '100%', 
+              height: '2px', 
+              backgroundColor: 'transparent',
+              overflow: 'hidden'
+            }}>
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ width: '100%' }}
+                transition={{ duration: 1.5, ease: "easeInOut" }}
+                style={{ 
+                  height: '100%', 
+                  backgroundColor: 'var(--primary)',
+                  boxShadow: '0 0 8px var(--primary)'
+                }}
+              />
+            </div>
+          )}
           <div style={{ display: 'flex', gap: '10px' }}>
             <button onClick={() => { setIsPreviewOpen(true); setPreviewScreenIndex(0); }} className="btn btn-secondary" style={{ padding: '6px 12px', fontSize: '0.75rem' }}>
               <Eye size={14} /> Preview
             </button>
-            <button className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '0.75rem' }}>
-              <Save size={14} /> Save Form
+            <button 
+              onClick={handleSaveForm}
+              className="btn btn-primary" 
+              disabled={isSaving}
+              style={{ padding: '6px 12px', fontSize: '0.75rem', position: 'relative' }}
+            >
+              {isSaving ? (
+                <>
+                  <div style={{ 
+                    width: '14px', 
+                    height: '14px', 
+                    border: '2px solid rgba(255,255,255,0.3)', 
+                    borderTopColor: 'white', 
+                    borderRadius: '50%', 
+                    animation: 'spin 1s linear infinite',
+                    marginRight: '8px'
+                  }} />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save size={14} /> Save Form
+                </>
+              )}
             </button>
+            <style>
+              {`
+                @keyframes spin {
+                  to { transform: rotate(360deg); }
+                }
+              `}
+            </style>
           </div>
         </div>
         <div style={{ padding: '0 24px', backgroundColor: '#fafafa', borderBottom: '1px solid #f3f4f6', display: 'flex', alignItems: 'center', gap: '8px', overflowX: 'auto' }}>
           {screens.map((screen, index) => (
             <div key={screen.id} draggable onDragStart={(e) => handleDragStart(e, index)} onDragOver={(e) => handleDragOver(e, index)} onDragEnd={handleDragEnd} onMouseEnter={() => setHoveredScreenId(screen.id)} onMouseLeave={() => setHoveredScreenId(null)} style={{ display: 'flex', alignItems: 'center', gap: '0px', cursor: draggedScreenIndex === index ? 'grabbing' : 'grab', opacity: draggedScreenIndex === index ? 0.5 : 1, transition: 'opacity 0.2s', position: 'relative' }}>
               <div 
-                onClick={() => { setActiveScreenId(screen.id); setSelectedField(null); }} 
+                onClick={() => { setActiveScreenId(screen.id); setSelectedFieldId(null); }} 
                 style={{ 
                   padding: '4px 10px', 
                   paddingRight: (hoveredScreenId === screen.id && screens.length > 1) ? '28px' : '10px', 
@@ -900,7 +1353,16 @@ const FormBuilder: React.FC = () => {
                   whiteSpace: 'nowrap' 
                 }}
               >
-                <MoveHorizontal size={12} style={{ opacity: 0.5 }} />
+                <div 
+                  onClick={(e) => { e.stopPropagation(); setActiveIconTarget({ id: screen.id, type: 'screen' }); setIsIconModalOpen(true); }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer' }}
+                >
+                  {screen.icon && LUCIDE_ICONS[screen.icon] ? (
+                    React.createElement(LUCIDE_ICONS[screen.icon], { size: 12, opacity: 0.8 })
+                  ) : (
+                    <MoveHorizontal size={12} style={{ opacity: 0.5 }} />
+                  )}
+                </div>
                 <div style={{ position: 'relative', display: 'inline-grid', alignItems: 'center' }}>
                   <span style={{ 
                     gridArea: '1 / 1', 
@@ -935,13 +1397,22 @@ const FormBuilder: React.FC = () => {
           ))}
           <button onClick={addScreen} style={{ padding: '6px 12px', color: 'var(--primary)', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.75rem', fontWeight: '600' }}><PlusSquare size={16} /> Add Screen</button>
         </div>
-        <div onClick={() => setSelectedField(null)} style={{ height: '100%', padding: '32px 20px', overflowY: 'auto', backgroundColor: '#f9fafb' }}>
-          <div style={{ maxWidth: '720px', minWidth: '500px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div onClick={() => setSelectedFieldId(null)} style={{ height: '100%', padding: '32px 20px', overflowY: 'auto', backgroundColor: '#f9fafb' }}>
+          <div style={{ maxWidth: '1200px', width: '95%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
             {activeScreen?.sections.map((section) => (
               <div key={section.id} style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #e5e7eb', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
                 <div style={{ padding: '12px 20px', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fafafa', borderTopLeftRadius: '12px', borderTopRightRadius: '12px' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <Layout size={18} color="#9ca3af" />
+                    <div 
+                      onClick={() => { setActiveIconTarget({ id: section.id, type: 'section' }); setIsIconModalOpen(true); }}
+                      style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '4px', borderRadius: '4px', backgroundColor: '#f3f4f6', transition: 'all 0.2s' }}
+                    >
+                      {section.icon && LUCIDE_ICONS[section.icon] ? (
+                        React.createElement(LUCIDE_ICONS[section.icon], { size: 18, color: "var(--primary)" })
+                      ) : (
+                        <Layout size={18} color="#9ca3af" />
+                      )}
+                    </div>
                     <input 
                       type="text" 
                       value={section.title} 
@@ -954,7 +1425,7 @@ const FormBuilder: React.FC = () => {
                 <div style={{ padding: '20px', display: 'flex', flexWrap: 'wrap', gap: '16px 0' }}>
                   {section.fields.length > 0 ? (
                     section.fields.map(field => (
-                      <div key={field.id} draggable onDragStart={(e) => handleFieldDragStart(e, field.id, section.id)} onDragOver={(e) => handleFieldDragOver(e, field.id, section.id)} onDragEnd={handleFieldDragEnd} onClick={(e) => { e.stopPropagation(); setSelectedField(field); setIsElementsOpen(false); }} title={field.hoverText} style={{ position: 'relative', width: (field.shrink && !field.moveToNewLine) ? '50%' : '100%', display: 'block', cursor: draggedFieldId === field.id ? 'grabbing' : 'grab', opacity: field.hideField ? 0.4 : (field.readOnly ? 0.8 : 1), clear: field.moveToNewLine ? 'both' : 'none', padding: '0 8px' }}>
+                      <div key={field.id} draggable onDragStart={(e) => handleFieldDragStart(e, field.id, section.id)} onDragOver={(e) => handleFieldDragOver(e, field.id, section.id)} onDragEnd={handleFieldDragEnd} onClick={(e) => { e.stopPropagation(); setSelectedFieldId(field.id); setIsElementsOpen(false); }} title={field.hoverText} style={{ position: 'relative', width: (field.shrink && !field.moveToNewLine) ? '50%' : '100%', display: 'block', cursor: draggedFieldId === field.id ? 'grabbing' : 'grab', opacity: field.hideField ? 0.4 : (field.readOnly ? 0.8 : 1), clear: field.moveToNewLine ? 'both' : 'none', padding: '0 8px' }}>
                         <div style={{ ...FieldRowStyle, borderColor: selectedField?.id === field.id ? 'var(--primary)' : '#f3f4f6', boxShadow: selectedField?.id === field.id ? '0 0 0 2px rgba(116, 153, 39, 0.1)' : 'none', paddingLeft: selectedField?.id === field.id ? '12px' : '24px', paddingRight: '12px', backgroundColor: selectedField?.id === field.id ? '#f0fdf4' : '#f9fafb', transition: 'all 0.2s ease' }}>
                           {selectedField?.id === field.id && <GripVertical size={16} color="#9ca3af" style={{ marginRight: '8px' }} />}
                           <div style={{ flex: 1, display: 'flex', flexDirection: field.alignment === 'top' ? 'column' : field.alignment === 'right' ? 'row-reverse' : 'row', alignItems: field.alignment === 'top' ? 'stretch' : (field.verticalAlign === 'middle' ? 'center' : field.verticalAlign === 'bottom' ? 'flex-end' : 'flex-start'), gap: '20px', textAlign: field.alignment === 'right' ? 'right' : field.alignment === 'center' ? 'center' : 'left' }}>
@@ -968,9 +1439,44 @@ const FormBuilder: React.FC = () => {
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: field.alignment === 'right' ? 'flex-end' : 'flex-start' }}>
                                     {renderLabelIcon(field)}
-                                    <input value={field.label} onChange={(e) => updateField(field.id, { label: e.target.value })} style={{ ...HeadingInputStyle, fontSize: field.size === 'large' ? '2rem' : field.size === 'small' ? '1.1rem' : '1.5rem', pointerEvents: 'auto' }} />
+                                    <textarea 
+                                      value={field.label} 
+                                      onChange={(e) => updateField(field.id, { label: e.target.value })} 
+                                      rows={1}
+                                      onInput={(e) => {
+                                        e.currentTarget.style.height = 'auto';
+                                        e.currentTarget.style.height = e.currentTarget.scrollHeight + 'px';
+                                      }}
+                                      style={{ 
+                                        ...HeadingInputStyle, 
+                                        fontSize: field.size === 'large' ? '2rem' : field.size === 'small' ? '1.1rem' : '1.5rem', 
+                                        pointerEvents: 'auto',
+                                        resize: 'none',
+                                        height: 'auto',
+                                        minHeight: '1.2em',
+                                        overflow: 'hidden',
+                                        display: 'block'
+                                      }} 
+                                    />
                                   </div>
-                                  <input value={field.subheader} onChange={(e) => updateField(field.id, { subheader: e.target.value })} style={{ ...SubheaderInputStyle, pointerEvents: 'auto' }} />
+                                  <textarea 
+                                    value={field.subheader} 
+                                    onChange={(e) => updateField(field.id, { subheader: e.target.value })} 
+                                    rows={1}
+                                    onInput={(e) => {
+                                      e.currentTarget.style.height = 'auto';
+                                      e.currentTarget.style.height = e.currentTarget.scrollHeight + 'px';
+                                    }}
+                                    style={{ 
+                                      ...SubheaderInputStyle, 
+                                      pointerEvents: 'auto',
+                                      resize: 'none',
+                                      height: 'auto',
+                                      minHeight: '1.2em',
+                                      overflow: 'hidden',
+                                      display: 'block'
+                                    }} 
+                                  />
                                 </div>
                               ) : field.type === 'star' ? (
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1286,7 +1792,7 @@ const FormBuilder: React.FC = () => {
                                       </>
                                     )}
                                   </div>
-                                  <button onClick={(e) => { e.stopPropagation(); setSelectedField(field); setSelectedTab('OPTIONS'); }} style={{ color: 'var(--primary)', border: 'none', background: 'none', fontSize: '0.75rem', fontWeight: '600', textAlign: 'left', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>Edit Options</button>
+                                  <button onClick={(e) => { e.stopPropagation(); setSelectedFieldId(field.id); setSelectedTab('OPTIONS'); }} style={{ color: 'var(--primary)', border: 'none', background: 'none', fontSize: '0.75rem', fontWeight: '600', textAlign: 'left', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>Edit Options</button>
                                   <input value={field.subheader} onChange={(e) => updateField(field.id, { subheader: e.target.value })} style={{ ...SmallSubLabelStyle, pointerEvents: 'auto' }} />
                                 </div>
                               ) : field.type === 'radio' || field.type === 'checkbox' ? (
@@ -1314,7 +1820,7 @@ const FormBuilder: React.FC = () => {
                                       </div>
                                     )}
                                   </div>
-                                  <button onClick={(e) => { e.stopPropagation(); setSelectedField(field); setSelectedTab('OPTIONS'); }} style={{ color: 'var(--primary)', border: 'none', background: 'none', fontSize: '0.75rem', fontWeight: '600', textAlign: 'left', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>Add Option</button>
+                                  <button onClick={(e) => { e.stopPropagation(); setSelectedFieldId(field.id); setSelectedTab('OPTIONS'); }} style={{ color: 'var(--primary)', border: 'none', background: 'none', fontSize: '0.75rem', fontWeight: '600', textAlign: 'left', cursor: 'pointer', textDecoration: 'underline', padding: 0 }}>Add Option</button>
                                   <input value={field.subheader} onChange={(e) => updateField(field.id, { subheader: e.target.value })} style={{ ...SmallSubLabelStyle, pointerEvents: 'auto' }} />
                                 </div>
                                ) : field.type === 'checklist' ? (
@@ -1337,6 +1843,41 @@ const FormBuilder: React.FC = () => {
                                          <span style={{ fontSize: '0.9rem', color: '#6b7280' }}>{field.otherOptionText || 'Other'}</span>
                                        </div>
                                      )}
+                                   </div>
+                                   <input value={field.subheader} onChange={(e) => updateField(field.id, { subheader: e.target.value })} style={{ ...SmallSubLabelStyle, pointerEvents: 'auto' }} />
+                                 </div>
+                               ) : field.type === 'switch' ? (
+                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                   <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                     {renderLabelIcon(field)}
+                                     <input value={field.label} onChange={(e) => updateField(field.id, { label: e.target.value })} size={(field.label || '').length || 1} style={{ ...SubheaderInputStyle, color: '#374151', fontWeight: '600', fontSize: '1rem', pointerEvents: 'auto', width: 'auto', minWidth: '10px' }} />
+                                     {field.required && <span style={{ color: '#ef4444', fontSize: '0.8rem', fontWeight: '700', marginLeft: '2px', position: 'relative', top: '-4px' }}>*</span>}
+                                   </div>
+                                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                      <div style={{ 
+                                        width: '44px', 
+                                        height: '24px', 
+                                        backgroundColor: '#e2e8f0', 
+                                        borderRadius: '12px', 
+                                        position: 'relative',
+                                        cursor: 'default',
+                                        transition: 'all 0.3s ease'
+                                      }}>
+                                        <div style={{ 
+                                          position: 'absolute', 
+                                          top: '2px', 
+                                          left: '2px', 
+                                          width: '20px', 
+                                          height: '20px', 
+                                          backgroundColor: 'white', 
+                                          borderRadius: '50%',
+                                          boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                                          transition: 'all 0.3s ease'
+                                        }} />
+                                      </div>
+                                      <span style={{ fontSize: '0.9rem', color: '#64748b', fontWeight: '500' }}>
+                                        {field.options?.split('\n')[1] || 'OFF'}
+                                      </span>
                                    </div>
                                    <input value={field.subheader} onChange={(e) => updateField(field.id, { subheader: e.target.value })} style={{ ...SmallSubLabelStyle, pointerEvents: 'auto' }} />
                                  </div>
@@ -1398,7 +1939,7 @@ const FormBuilder: React.FC = () => {
                               </button>
                             )}
                             <button 
-                              onClick={() => setSelectedField(field)} 
+                              onClick={() => setSelectedFieldId(field.id)} 
                               style={{ ...ActionButtonStyle, backgroundColor: '#333b4a' }}
                               onMouseEnter={(e) => e.currentTarget.style.transform = 'scale(1.1)'}
                               onMouseLeave={(e) => e.currentTarget.style.transform = 'scale(1)'}
@@ -1418,8 +1959,8 @@ const FormBuilder: React.FC = () => {
                       </div>
                     ))
                   ) : (
-                    <div style={{ padding: '40px 20px', backgroundColor: '#f5f7ff', borderRadius: '12px', border: '2px dashed #e0e7ff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px', color: '#6366f1' }}>
-                      <MoveHorizontal size={24} /><p style={{ fontSize: '0.875rem', fontWeight: '500', opacity: 0.8 }}>Drag your first element here from left</p>
+                    <div style={{ width: '100%', padding: '40px 20px', backgroundColor: '#f5f7ff', borderRadius: '12px', border: '2px dashed #e0e7ff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px', color: '#6366f1' }}>
+                      <Move size={24} /><p style={{ fontSize: '0.875rem', fontWeight: '500', opacity: 0.8 }}>Drag your first element here from left</p>
                     </div>
                   )}
                 </div>
@@ -1436,7 +1977,7 @@ const FormBuilder: React.FC = () => {
           <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
             <div style={{ padding: '20px', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ ...sectionHeaderStyle, color: '#111827', fontSize: '0.9rem', textTransform: 'none' }}>{selectedField.type === 'terms' ? 'Question Properties' : `${ELEMENT_TYPES.flatMap(c => c.items).find(i => i.type === selectedField.type)?.label} Properties`}</h3>
-              <button onClick={() => setSelectedField(null)} style={closeBtnStyle}><X size={18} /></button>
+              <button onClick={() => setSelectedFieldId(null)} style={closeBtnStyle}><X size={18} /></button>
             </div>
             <div style={{ display: 'flex', borderBottom: '1px solid #f3f4f6', overflowX: 'auto' }}>
               {(selectedField.type === 'heading' ? ['GENERAL', 'STYLE', 'ADVANCED'] : selectedField.type === 'image' ? ['GENERAL', 'ADVANCED'] : selectedField.type === 'file' ? ['GENERAL', 'OPTIONS', 'MULTIPLE', 'ADVANCED'] : selectedField.type === 'time' ? ['GENERAL', 'OPTIONS', 'RANGE', 'ADVANCED'] : selectedField.type === 'date' ? ['GENERAL', 'OPTIONS', 'TIME', 'LIMITS', 'ADVANCED'] : (selectedField.type === 'radio' || selectedField.type === 'checkbox') ? ['GENERAL', 'OPTIONS', 'SURVEYING', 'ADVANCED'] : selectedField.type === 'submit' ? ['GENERAL', 'BUTTONS', 'ADVANCED'] : selectedField.type === 'checklist' ? ['GENERAL', 'OPTIONS', 'ADVANCED'] : ['GENERAL', 'OPTIONS', 'ADVANCED']).map(tab => (
@@ -1601,7 +2142,27 @@ const FormBuilder: React.FC = () => {
               )}
               {selectedTab === 'OPTIONS' && (
                 <>
-                  {(selectedField.type === 'terms' || selectedField.type === 'checklist') && <div style={{ color: '#9ca3af', fontSize: '0.8rem', textAlign: 'center', marginTop: '40px' }}>{selectedField.type === 'terms' ? 'Terms & Conditions' : 'Checklist'} settings are in the Widget Settings modal.</div>}
+                  {(selectedField.type === 'terms' || selectedField.type === 'checklist' || selectedField.type === 'dynamic_dropdown') && <div style={{ color: '#9ca3af', fontSize: '0.8rem', textAlign: 'center', marginTop: '40px' }}>{selectedField.type === 'terms' ? 'Terms & Conditions' : selectedField.type === 'checklist' ? 'Checklist' : 'Dynamic Dropdown'} settings are in the Widget Settings modal.</div>}
+                  {(selectedField.type === 'dropdown' || selectedField.type === 'radio' || selectedField.type === 'checkbox' || selectedField.type === 'switch') && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                      <div>
+                        <label style={PropLabelStyle}>Options</label>
+                        <textarea 
+                          value={selectedField.options} 
+                          onChange={(e) => updateField(selectedField.id, { options: e.target.value })} 
+                          style={{ ...PropInputStyle, height: '150px', resize: 'none', lineHeight: '1.5' }} 
+                        />
+                        <p style={{ fontSize: '0.7rem', color: '#9ca3af', marginTop: '8px' }}>Enter each option on a new line</p>
+                      </div>
+                      {selectedField.type === 'dropdown' && (
+                        <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: '24px' }}>
+                          <label style={PropLabelStyle}>Visible Options</label>
+                          <input type="number" value={selectedField.visibleOptions || 1} onChange={(e) => updateField(selectedField.id, { visibleOptions: parseInt(e.target.value) })} style={PropInputStyle} />
+                          <p style={{ fontSize: '0.7rem', color: '#9ca3af', marginTop: '8px' }}>Number of options to show without scrolling</p>
+                        </div>
+                      )}
+                    </div>
+                  )}
                   {selectedField.type === 'star' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
                       <div>
@@ -1672,10 +2233,138 @@ const FormBuilder: React.FC = () => {
                       </div>
                     </div>
                   )}
+                  {selectedField.type === 'address' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '32px' }}>
+                      <div>
+                        <label style={PropLabelStyle}>Field Options</label>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                          {[
+                            'Street Address',
+                            'Street Address 2',
+                            'City',
+                            'State',
+                            'Postal/Zip Code',
+                            'Country'
+                          ].map(opt => {
+                            const isSelected = (selectedField.showAddressFields || []).includes(opt);
+                            return (
+                              <button 
+                                key={opt} 
+                                onClick={() => {
+                                  const current = selectedField.showAddressFields || [];
+                                  const next = isSelected ? current.filter(x => x !== opt) : [...current, opt];
+                                  updateField(selectedField.id, { showAddressFields: next });
+                                }}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px',
+                                  padding: '8px 12px',
+                                  backgroundColor: isSelected ? 'var(--primary)' : '#f3f4f6',
+                                  color: isSelected ? 'white' : '#4b5563',
+                                  border: `1px solid ${isSelected ? 'var(--primary)' : '#e5e7eb'}`,
+                                  borderRadius: '6px',
+                                  fontSize: '0.75rem',
+                                  fontWeight: '600',
+                                  cursor: 'pointer',
+                                  transition: 'all 0.2s'
+                                }}
+                              >
+                                <div style={{ 
+                                  width: '16px', 
+                                  height: '16px', 
+                                  borderRadius: '3px', 
+                                  backgroundColor: isSelected ? 'white' : 'white', 
+                                  border: `1px solid ${isSelected ? 'white' : '#d1d5db'}`,
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center'
+                                }}>
+                                  {isSelected && <Check size={12} color="var(--primary)" strokeWidth={3} />}
+                                </div>
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p style={{ fontSize: '0.7rem', color: '#9ca3af' }}>Select which fields to include on your form</p>
+                      </div>
+
+                      <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: '24px' }}>
+                        <label style={PropLabelStyle}>State Options</label>
+                        <div style={{ display: 'flex', backgroundColor: '#f3f4f6', padding: '2px', borderRadius: '4px' }}>
+                          <button 
+                            onClick={() => updateField(selectedField.id, { stateOptionType: 'textbox' })}
+                            style={{
+                              flex: 1,
+                              padding: '10px',
+                              border: 'none',
+                              borderRadius: '3px',
+                              backgroundColor: (selectedField.stateOptionType || 'textbox') === 'textbox' ? 'var(--primary)' : 'transparent',
+                              color: (selectedField.stateOptionType || 'textbox') === 'textbox' ? 'white' : '#6b7280',
+                              fontSize: '0.75rem',
+                              fontWeight: '700',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            TEXT BOX
+                          </button>
+                          <button 
+                            onClick={() => updateField(selectedField.id, { stateOptionType: 'dropdown' })}
+                            style={{
+                              flex: 1,
+                              padding: '10px',
+                              border: 'none',
+                              borderRadius: '3px',
+                              backgroundColor: selectedField.stateOptionType === 'dropdown' ? 'var(--primary)' : 'transparent',
+                              color: selectedField.stateOptionType === 'dropdown' ? 'white' : '#6b7280',
+                              fontSize: '0.75rem',
+                              fontWeight: '700',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            AMERICAN STATES
+                          </button>
+                        </div>
+                        <p style={{ fontSize: '0.7rem', color: '#9ca3af', marginTop: '12px' }}>Give your users a text box or predefined options.</p>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
               {selectedTab === 'ADVANCED' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                  {selectedField.type === 'address' || selectedField.type === 'fullname' ? (
+                    <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                      <label style={PropLabelStyle}>Sub-Field Placeholders</label>
+                      {(selectedField.type === 'address' ? [
+                        'Street Address', 'Street Address Line 2', 'City', 'State / Province', 'Postal / Zip Code'
+                      ] : [
+                        'Prefix', 'First Name', 'Middle Name', 'Last Name', 'Suffix'
+                      ]).map((label, idx) => (
+                        <div key={idx}>
+                          <label style={{ ...PropLabelStyle, fontSize: '0.65rem', marginBottom: '4px', color: '#9ca3af' }}>{label}</label>
+                          <input 
+                            type="text" 
+                            value={selectedField.placeholders?.[idx] || ''} 
+                            onChange={(e) => {
+                              const newPls = [...(selectedField.placeholders || ['', '', '', '', ''])];
+                              newPls[idx] = e.target.value;
+                              updateField(selectedField.id, { placeholders: newPls });
+                            }} 
+                            style={PropInputStyle} 
+                            placeholder={`Enter ${label.toLowerCase()} placeholder...`} 
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: '24px' }}>
+                      <label style={PropLabelStyle}>Placeholder</label>
+                      <input type="text" value={selectedField.placeholder || ''} onChange={(e) => updateField(selectedField.id, { placeholder: e.target.value })} style={PropInputStyle} placeholder="Enter placeholder text..." />
+                      <p style={{ fontSize: '0.7rem', color: '#9ca3af', marginTop: '8px' }}>Enter the text that appears before a user types</p>
+                    </div>
+                  )}
                   <div style={{ borderTop: '1px solid #f3f4f6', paddingTop: '24px' }}>
                     <label style={PropLabelStyle}>Hover Text</label>
                     <textarea value={selectedField.hoverText} onChange={(e) => updateField(selectedField.id, { hoverText: e.target.value })} style={{ ...PropInputStyle, height: '100px', resize: 'none' }} placeholder="Show a description when a user hovers over this field" />
@@ -1705,16 +2394,17 @@ const FormBuilder: React.FC = () => {
                     {selectedField.showIcon && (
                       <div style={{ display: 'flex', gap: '12px', marginTop: '12px' }}>
                         <div style={{ position: 'relative', flex: 2 }}>
-                          <select 
-                            value={selectedField.icon || ''} 
-                            onChange={(e) => updateField(selectedField.id, { icon: e.target.value })} 
-                            style={{ ...PropInputStyle, paddingLeft: '40px', cursor: 'pointer' }}
+                          <div 
+                            onClick={() => {
+                              setActiveIconTarget({ id: selectedField.id, type: 'field' });
+                              setIsIconModalOpen(true);
+                            }}
+                            style={{ ...PropInputStyle, paddingLeft: '40px', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
                           >
-                            <option value="">Select an icon...</option>
-                            {Object.keys(LUCIDE_ICONS).sort().map(iconName => (
-                              <option key={iconName} value={iconName}>{iconName}</option>
-                            ))}
-                          </select>
+                            <span style={{ color: selectedField.icon ? '#374151' : '#9ca3af', fontSize: '0.875rem' }}>
+                              {selectedField.icon || 'Select an icon...'}
+                            </span>
+                          </div>
                           <div style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', color: '#6b7280', pointerEvents: 'none' }}>
                             {selectedField.icon && LUCIDE_ICONS[selectedField.icon] ? React.createElement(LUCIDE_ICONS[selectedField.icon], { size: 18 }) : <Layers size={18} />}
                           </div>
@@ -1875,7 +2565,119 @@ const FormBuilder: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
 
+      {/* Icon Picker Modal */}
+      {isIconModalOpen && (
+        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(17, 24, 39, 0.7)', backdropFilter: 'blur(4px)', zIndex: 1100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px' }}>
+          <div style={{ backgroundColor: 'white', borderRadius: '20px', width: '100%', maxWidth: '600px', maxHeight: '80vh', display: 'flex', flexDirection: 'column', overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.5)' }}>
+            <div style={{ padding: '20px 32px', borderBottom: '1px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#fff' }}>
+              <div>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: '800', color: '#111827', margin: 0 }}>Choose Icon</h2>
+                <p style={{ fontSize: '0.75rem', color: '#6b7280', margin: 0 }}>Select an icon for your {activeIconTarget?.type}</p>
+              </div>
+              <button onClick={() => { setIsIconModalOpen(false); setActiveIconTarget(null); }} style={{ background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer' }}><X size={20} /></button>
+            </div>
+            <div style={{ padding: '16px 32px', borderBottom: '1px solid #f3f4f6', backgroundColor: '#fafafa' }}>
+              <div style={{ position: 'relative' }}>
+                <Search size={16} color="#9ca3af" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+                <input 
+                  type="text" 
+                  placeholder="Search icons..." 
+                  value={iconSearchTerm}
+                  onChange={(e) => {
+                    setIconSearchTerm(e.target.value);
+                    setIconDisplayCount(60);
+                  }}
+                  style={{ 
+                    width: '100%', 
+                    padding: '10px 12px 10px 36px', 
+                    border: '1px solid #e5e7eb', 
+                    borderRadius: '10px',
+                    fontSize: '0.875rem',
+                    outline: 'none',
+                    transition: 'border-color 0.2s'
+                  }} 
+                  onFocus={(e) => e.target.style.borderColor = 'var(--primary)'}
+                  onBlur={(e) => e.target.style.borderColor = '#e5e7eb'}
+                />
+              </div>
+            </div>
+            <div 
+              onScroll={(e) => {
+                const target = e.currentTarget;
+                if (target.scrollHeight - target.scrollTop <= target.clientHeight + 100) {
+                  setIconDisplayCount(prev => prev + 60);
+                }
+              }}
+              style={{ flex: 1, overflowY: 'auto', padding: '24px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(80px, 1fr))', gap: '12px' }}
+            >
+              {Object.keys(LUCIDE_ICONS)
+                .filter(name => name.toLowerCase().includes(iconSearchTerm.toLowerCase()))
+                .slice(0, iconDisplayCount)
+                .map((iconName) => (
+                <div 
+                  key={iconName}
+                  onClick={() => {
+                    if (activeIconTarget?.type === 'screen') {
+                      updateScreenIcon(activeIconTarget.id, iconName);
+                    } else if (activeIconTarget?.type === 'section') {
+                      updateSectionIcon(activeIconTarget.id, iconName);
+                    } else if (activeIconTarget?.type === 'field') {
+                      updateField(activeIconTarget.id, { icon: iconName });
+                      setIsIconModalOpen(false);
+                      setActiveIconTarget(null);
+                    }
+                  }}
+                  style={{ 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    gap: '8px', 
+                    padding: '16px 8px', 
+                    borderRadius: '12px', 
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    backgroundColor: '#fff',
+                    border: '1px solid #f1f5f9'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = '#f0fdf4';
+                    e.currentTarget.style.borderColor = '#dcfce7';
+                    e.currentTarget.style.transform = 'translateY(-2px)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = '#fff';
+                    e.currentTarget.style.borderColor = '#f1f5f9';
+                    e.currentTarget.style.transform = 'translateY(0)';
+                  }}
+                >
+                  {React.createElement(LUCIDE_ICONS[iconName], { size: 24, color: "#64748b" })}
+                  <span style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: '500', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>{iconName}</span>
+                </div>
+              ))}
+              {Object.keys(LUCIDE_ICONS).filter(name => name.toLowerCase().includes(iconSearchTerm.toLowerCase())).length === 0 && (
+                <div style={{ gridColumn: '1 / -1', padding: '40px', textAlign: 'center', color: '#9ca3af' }}>
+                  <Search size={32} style={{ marginBottom: '12px', opacity: 0.5 }} />
+                  <p>No icons found matching "{iconSearchTerm}"</p>
+                </div>
+              )}
+              {Object.keys(LUCIDE_ICONS).filter(name => name.toLowerCase().includes(iconSearchTerm.toLowerCase())).length > iconDisplayCount && (
+                <div style={{ gridColumn: '1 / -1', padding: '20px', textAlign: 'center' }}>
+                  <button 
+                    onClick={() => setIconDisplayCount(prev => prev + 60)}
+                    style={{ padding: '8px 24px', backgroundColor: '#f1f5f9', border: 'none', borderRadius: '8px', color: '#64748b', fontSize: '0.8rem', fontWeight: '700', cursor: 'pointer' }}
+                  >
+                    Loading more icons...
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+      
       {/* Preview Modal */}
       {isPreviewOpen && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(17, 24, 39, 0.7)', backdropFilter: 'blur(4px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '40px' }}>
@@ -1910,13 +2712,17 @@ const FormBuilder: React.FC = () => {
                     <div key={section.id}>
                       {section.title && (
                         <h3 style={{ fontSize: '1.1rem', fontWeight: '800', color: '#1e293b', borderBottom: '2px solid #f1f5f9', paddingBottom: '12px', marginBottom: '32px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <Layout size={18} color="#94a3b8" />
+                          {section.icon && LUCIDE_ICONS[section.icon] ? (
+                            React.createElement(LUCIDE_ICONS[section.icon], { size: 18, color: "var(--primary)" })
+                          ) : (
+                            <Layout size={18} color="#94a3b8" />
+                          )}
                           {section.title}
                         </h3>
                       )}
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '32px 24px' }}>
                         {section.fields.map(field => (
-                          <div key={field.id} style={{ width: (field.shrink && !field.moveToNewLine) ? 'calc(50% - 12px)' : '100%', minWidth: field.shrink ? '280px' : '100%', clear: field.moveToNewLine ? 'both' : 'none' }}>
+                          <div key={field.id} title={field.hoverText} style={{ width: (field.shrink && !field.moveToNewLine) ? 'calc(50% - 12px)' : '100%', minWidth: field.shrink ? '280px' : '100%', clear: field.moveToNewLine ? 'both' : 'none' }}>
                             {field.type !== 'heading' && field.type !== 'divider' && field.showLabel !== false && (
                               <label style={{ display: 'flex', alignItems: 'center', fontSize: '0.9rem', fontWeight: '700', color: '#334155', marginBottom: '10px' }}>
                                 {renderLabelIcon(field)}
@@ -1974,7 +2780,7 @@ const toggleBtnStyle: React.CSSProperties = { background: '#f3f4f6', border: 'no
 const closeBtnStyle: React.CSSProperties = { background: 'none', border: 'none', color: '#9ca3af', cursor: 'pointer', padding: '4px' };
 const ElementBtnStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: '4px', backgroundColor: 'transparent', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left', width: '100%', border: 'none' } as any;
 const FieldRowStyle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px', backgroundColor: '#f9fafb', border: '1px solid #f3f4f6', borderRadius: '8px', transition: 'all 0.2s' };
-const DummyInputStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: '6px', fontSize: '0.875rem', backgroundColor: 'white', pointerEvents: 'none' };
+const DummyInputStyle: React.CSSProperties = { width: '100%', padding: '8px 12px', border: '1px solid #e5e7eb', borderRadius: '6px', fontSize: '0.875rem', backgroundColor: 'white', pointerEvents: 'none', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none' };
 const PropLabelStyle: React.CSSProperties = { display: 'block', fontSize: '0.8rem', fontWeight: '700', color: '#374151', marginBottom: '8px' };
 const PropInputStyle: React.CSSProperties = { width: '100%', padding: '10px 12px', border: '1px solid #e5e7eb', borderRadius: '8px', fontSize: '0.875rem', outline: 'none' };
 const HeadingInputStyle: React.CSSProperties = { border: 'none', background: 'none', fontSize: '1.5rem', fontWeight: '700', color: '#1f2937', padding: '0', margin: '0', width: '100%', outline: 'none' };

@@ -1,57 +1,149 @@
 import React from 'react';
-import { APP_NAME } from '@constants/index';
 import { ThemeToggle } from '@components/common/ThemeToggle';
+import { ArrowLeft } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 
-export const AuthLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+interface AuthLayoutProps {
+  children: React.ReactNode;
+  showThemeToggle?: boolean;
+  showBackButton?: boolean;
+  isFullPage?: boolean;
+}
+
+export const AuthLayout: React.FC<AuthLayoutProps> = ({ 
+  children, 
+  showThemeToggle = true, 
+  showBackButton = true,
+  isFullPage = false
+}) => {
+  const navigate = useNavigate();
+
   return (
     <div className="auth-container" style={{
       minHeight: '100vh',
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: '20px',
+      padding: isFullPage ? 0 : '20px',
+      backgroundColor: '#fcfdfa',
       position: 'relative',
-      backgroundImage: 'url("https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&q=80&w=2069")',
-      backgroundSize: 'cover',
-      backgroundPosition: 'center'
+      overflow: 'hidden',
+      fontFamily: "'Plus Jakarta Sans', sans-serif"
     }}>
+      {/* SaaS Background Elements - Matching Image Reference */}
+      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+        {/* Soft Ambient Blobs - Top Left & Bottom Right */}
+        <div style={{ position: 'absolute', top: '-15%', left: '-10%', width: '600px', height: '600px', background: 'radial-gradient(circle, rgba(132, 204, 22, 0.08) 0%, transparent 70%)', filter: 'blur(60px)' }} />
+        <div style={{ position: 'absolute', bottom: '-20%', right: '-15%', width: '800px', height: '800px', background: 'radial-gradient(circle, rgba(132, 204, 22, 0.06) 0%, transparent 70%)', filter: 'blur(80px)' }} />
+        
+        {/* Specific Corner Grid Dots (Top Right) */}
+        <div style={{ position: 'absolute', top: '40px', right: '40px', display: 'grid', gridTemplateColumns: 'repeat(3, 6px)', gap: '12px', opacity: 0.15 }}>
+          {[...Array(9)].map((_, i) => <div key={i} style={{ width: '6px', height: '6px', backgroundColor: '#65a30d', borderRadius: '50%' }} />)}
+        </div>
+
+        {/* Specific Corner Grid Dots (Bottom Left) */}
+        <div style={{ position: 'absolute', bottom: '40px', left: '40px', display: 'grid', gridTemplateColumns: 'repeat(3, 6px)', gap: '12px', opacity: 0.15 }}>
+          {[...Array(9)].map((_, i) => <div key={i} style={{ width: '6px', height: '6px', backgroundColor: '#65a30d', borderRadius: '50%' }} />)}
+        </div>
+
+        {/* Floating Geometric Particles */}
+        <div style={{ position: 'absolute', top: '25%', left: '20%', width: '12px', height: '12px', border: '2px solid rgba(101, 163, 13, 0.15)', borderRadius: '3px', transform: 'rotate(45deg)' }} />
+        <div style={{ position: 'absolute', top: '15%', left: '45%', width: '8px', height: '8px', backgroundColor: 'rgba(101, 163, 13, 0.2)', borderRadius: '50%' }} />
+        <div style={{ position: 'absolute', top: '35%', right: '25%', width: '10px', height: '10px', border: '2px solid rgba(101, 163, 13, 0.1)', borderRadius: '50%' }} />
+        <div style={{ position: 'absolute', bottom: '30%', right: '40%', width: '12px', height: '12px', border: '2px solid rgba(101, 163, 13, 0.15)', borderRadius: '2px', transform: 'rotate(15deg)' }} />
+        
+        {/* Subtle triangles */}
+        <div style={{ position: 'absolute', top: '45%', left: '30%', width: 0, height: 0, borderLeft: '6px solid transparent', borderRight: '6px solid transparent', borderBottom: '10px solid rgba(101, 163, 13, 0.1)', transform: 'rotate(-20deg)' }} />
+        <div style={{ position: 'absolute', bottom: '45%', right: '35%', width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: '9px solid rgba(101, 163, 13, 0.15)', transform: 'rotate(140deg)' }} />
+      </div>
+
+      {/* Back Button */}
+      {showBackButton && (
+        <button 
+          onClick={() => navigate('/')}
+          style={{
+            position: 'absolute',
+            top: '32px',
+            left: '32px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: 'none',
+            border: 'none',
+            color: '#64748b',
+            cursor: 'pointer',
+            padding: '8px 12px',
+            borderRadius: '10px',
+            transition: 'all 0.2s ease',
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
+            fontWeight: '700',
+            fontSize: '0.875rem',
+            zIndex: 50
+          }}
+          onMouseOver={(e) => {
+            e.currentTarget.style.backgroundColor = '#f1f5f9';
+            e.currentTarget.style.color = '#0f172a';
+          }}
+          onMouseOut={(e) => {
+            e.currentTarget.style.backgroundColor = 'transparent';
+            e.currentTarget.style.color = '#64748b';
+          }}
+        >
+          <ArrowLeft size={20} strokeWidth={2.5} />
+          Back to Home
+        </button>
+      )}
+
       {/* Theme Toggle Top Right */}
-      <div style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 100 }}>
-        <ThemeToggle />
-      </div>
+      {showThemeToggle && (
+        <div style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 100 }}>
+          <ThemeToggle />
+        </div>
+      )}
 
-      {/* Overlay for better readability */}
-      <div style={{
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.6)',
-        backdropFilter: 'blur(4px)'
-      }} />
+      {isFullPage ? (
+        <div style={{ width: '100%', height: '100%', position: 'relative', zIndex: 10 }}>
+          {children}
+        </div>
+      ) : (
+        <div 
+          className="auth-card"
+          style={{
+            width: '100%',
+            maxWidth: '460px',
+            padding: '48px',
+            backgroundColor: 'rgba(255, 255, 255, 0.8)',
+            backdropFilter: 'blur(16px)',
+            borderRadius: '32px',
+            border: '1px solid rgba(255, 255, 255, 0.5)',
+            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.03)',
+            position: 'relative',
+            zIndex: 10,
+            animation: 'fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1)'
+          }}
+        >
+          {children}
+        </div>
+      )}
 
-      <div className="glass-card" style={{
-        width: '100%',
-        maxWidth: '480px',
-        padding: '48px',
-        position: 'relative',
-        zIndex: 10,
-        animation: 'fadeIn 0.5s ease-out',
-        backgroundColor: 'var(--bg-card)',
-        color: 'var(--text-main)',
-        borderRadius: '24px',
-        border: '1px solid var(--border)'
-      }}>
-
-        {children}
-      </div>
-
-      
       <style>{`
         @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(20px); }
+          from { opacity: 0; transform: translateY(12px); }
           to { opacity: 1; transform: translateY(0); }
+        }
+        @media (max-width: 640px) {
+          .auth-card {
+            padding: 24px !important;
+            margin: 16px;
+            border-radius: 24px !important;
+          }
+        }
+        input:-webkit-autofill,
+        input:-webkit-autofill:hover, 
+        input:-webkit-autofill:focus {
+          -webkit-box-shadow: 0 0 0px 1000px white inset !important;
+          -webkit-text-fill-color: #374151 !important;
+          transition: background-color 5000s ease-in-out 0s;
         }
       `}</style>
     </div>

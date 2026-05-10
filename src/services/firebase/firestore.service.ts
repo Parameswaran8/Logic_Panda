@@ -74,5 +74,18 @@ export const firestoreService = {
     const companyRef = doc(db, 'companies', companyId);
     const companySnap = await getDoc(companyRef);
     return companySnap.exists() ? (companySnap.data() as Company) : null;
+  },
+
+  // Save Dynamic Registration Data
+  saveRegistration: async (data: any) => {
+    const regRef = doc(collection(db, 'register'));
+    const uid = regRef.id;
+    await setDoc(regRef, {
+      ...data,
+      registrationId: uid,
+      status: 'pending',
+      submittedAt: serverTimestamp(),
+    });
+    return uid;
   }
 };

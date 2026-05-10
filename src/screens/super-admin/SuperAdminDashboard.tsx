@@ -64,12 +64,6 @@ const SuperAdminDashboard: React.FC = () => {
           active={location.pathname === ROUTES.SUPER_ADMIN_CLIENTS || location.pathname === ROUTES.SUPER_ADMIN} 
           onClick={() => navigate(ROUTES.SUPER_ADMIN_CLIENTS)} 
         />
-        <TabItem 
-          label="Form Builder" 
-          icon={<ClipboardList size={16} />} 
-          active={location.pathname === ROUTES.SUPER_ADMIN_FORMS} 
-          onClick={() => navigate(ROUTES.SUPER_ADMIN_FORMS)} 
-        />
         <TabItem label="Catalog" icon={<LayoutGrid size={16} />} />
         <TabItem label="Plans" icon={<ShieldCheck size={16} />} />
         <TabItem label="Zoom" icon={<Video size={16} />} />

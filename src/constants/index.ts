@@ -18,6 +18,8 @@ export const ROUTES = {
   SUPER_ADMIN: '/super-admin',
   SUPER_ADMIN_CLIENTS: '/super-admin/client',
   SUPER_ADMIN_FORMS: '/super-admin/form',
+  SUPER_ADMIN_REGISTRATION_FORM: '/super-admin/form/registration',
+  SUPER_ADMIN_TEAM_FORM: '/super-admin/form/team',
   APPS: '/apps',
   TEAM: '/team',
   TRAINING: '/training',

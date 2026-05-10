@@ -1,25 +1,26 @@
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { LoadingScreen } from '@components/common/LoadingScreen';
 import { useAuth } from '@context/AuthContext';
 import { ROUTES, type Role, ROLES } from '@constants/index';
 import { hasRole } from '@utils/permissions';
 import { AuthLayout } from '@layouts/AuthLayout';
 import { DashboardLayout } from '@layouts/DashboardLayout';
 
-// Lazy load screens
-const Home = lazy(() => import('@screens/Home/Home'));
-const Login = lazy(() => import('@screens/auth/Login/Login'));
-const Register = lazy(() => import('@screens/auth/Register/Register'));
-const Unauthorized = lazy(() => import('@screens/auth/Unauthorized'));
+// Core screens
+import Home from '@screens/Home/Home';
+import Login from '@screens/auth/Login/Login';
+import Register from '@screens/auth/Register/Register';
+import Unauthorized from '@screens/auth/Unauthorized';
 
 // Dashboards
-const UserDashboard = lazy(() => import('@screens/dashboard/UserDashboard'));
-const AdminDashboard = lazy(() => import('@screens/admin/AdminDashboard'));
-const SuperAdminDashboard = lazy(() => import('@screens/super-admin/SuperAdminDashboard'));
+import UserDashboard from '@screens/dashboard/UserDashboard';
+import AdminDashboard from '@screens/admin/AdminDashboard';
+import SuperAdminDashboard from '@screens/super-admin/SuperAdminDashboard';
+
+// Lazy load remaining complex modules
 const ClientsView = lazy(() => import('@screens/super-admin/ClientsView'));
 const FormBuilder = lazy(() => import('@screens/super-admin/components/FormBuilder'));
-
-// Modules
 const AppsScreen = lazy(() => import('@screens/apps/AppsScreen'));
 const TeamScreen = lazy(() => import('@screens/team/TeamScreen'));
 const TrainingScreen = lazy(() => import('@screens/training/TrainingScreen'));
@@ -32,7 +33,7 @@ interface ProtectedRouteProps {
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
   const { user, profile, loading } = useAuth();
 
-  if (loading) return <div>Loading...</div>;
+
   if (!user) return <Navigate to={ROUTES.LOGIN} replace />;
 
   if (allowedRoles && !hasRole(profile?.role, allowedRoles)) {
@@ -42,23 +43,33 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
   return <DashboardLayout>{children}</DashboardLayout>;
 };
 
-const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const PublicRoute: React.FC<{ 
+  children: React.ReactNode; 
+  layoutProps?: { showThemeToggle?: boolean; showBackButton?: boolean; isFullPage?: boolean } 
+}> = ({ children, layoutProps }) => {
   const { user, loading } = useAuth();
   
-  if (loading) return <div>Loading...</div>;
+
   if (user) return <Navigate to={ROUTES.DASHBOARD} replace />;
   
-  return <AuthLayout>{children}</AuthLayout>;
+  return <AuthLayout {...layoutProps}>{children}</AuthLayout>;
 };
 
 export const AppRoutes = () => {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
+    <Suspense fallback={<div style={{ position: 'fixed', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'white' }}><div style={{ width: '32px', height: '32px', border: '3px solid #f3f4f6', borderTopColor: '#99c12a', borderRadius: '50%', animation: 'spin 1s linear infinite' }}></div><style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style></div>}>
       <Routes>
         {/* Public Routes */}
         <Route path={ROUTES.HOME} element={<Home />} />
         <Route path={ROUTES.LOGIN} element={<PublicRoute><Login /></PublicRoute>} />
-        <Route path={ROUTES.REGISTER} element={<PublicRoute><Register /></PublicRoute>} />
+        <Route 
+          path={ROUTES.REGISTER} 
+          element={
+            <PublicRoute layoutProps={{ showThemeToggle: false, showBackButton: false, isFullPage: true }}>
+              <Register />
+            </PublicRoute>
+          } 
+        />
         
         {/* Protected Routes */}
         <Route 
@@ -101,8 +112,16 @@ export const AppRoutes = () => {
         >
           <Route index element={<Navigate to={ROUTES.SUPER_ADMIN_CLIENTS} replace />} />
           <Route path="client" element={<ClientsView />} />
-          <Route path="form" element={<FormBuilder />} />
         </Route>
+
+        <Route 
+          path="/super-admin/form/:formType?" 
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.SUPER_ADMIN]}>
+              <FormBuilder />
+            </ProtectedRoute>
+          } 
+        />
 
         <Route path={ROUTES.UNAUTHORIZED} element={<Unauthorized />} />
         

@@ -12,12 +12,15 @@ import {
   Video,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Bell,
   Home as HomeIcon,
   Moon,
   Sun,
   Menu,
-  X
+  X,
+  ClipboardList,
+  LayoutGrid
 } from 'lucide-react';
 import { useAuth } from '@context/AuthContext';
 import { useTheme } from '@context/ThemeContext';
@@ -30,6 +33,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   const navigate = useNavigate();
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isFormBuilderOpen, setIsFormBuilderOpen] = useState(location.pathname.startsWith('/super-admin/form'));
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
 
   useEffect(() => {
@@ -111,8 +115,11 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                 <ShieldCheck size={20} />
               </div>
               <div style={{ whiteSpace: 'nowrap' }}>
-                <div style={{ fontWeight: '800', fontSize: '1rem', lineHeight: 1 }}>CEOITBOX</div>
-                <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>Client Portal</div>
+                <div style={{ fontWeight: '800', fontSize: '1rem', lineHeight: 1 }}>LOGIC PANDA</div>
+                <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
+                  {profile?.role === ROLES.SUPER_ADMIN ? 'Super Admin Portal' : 
+                   profile?.role === ROLES.ADMIN ? 'Admin Portal' : 'User Portal'}
+                </div>
               </div>
             </div>
           )}
@@ -195,9 +202,48 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                 icon={<ShieldCheck size={20} />} 
                 label="Super Admin" 
                 collapsed={!isSidebarOpen && !isMobile} 
-                onClick={() => navigate(ROUTES.SUPER_ADMIN_CLIENTS) /* Redirect to sub-route */}
-                active={location.pathname.startsWith('/super-admin')}
+                onClick={() => navigate(ROUTES.SUPER_ADMIN_CLIENTS)}
+                active={location.pathname.startsWith('/super-admin/client')}
               />
+              <SidebarItem 
+                icon={<ClipboardList size={20} />} 
+                label="Form Builder" 
+                collapsed={!isSidebarOpen && !isMobile} 
+                onClick={() => {
+                  if (!isSidebarOpen && !isMobile) {
+                    setIsSidebarOpen(true);
+                    setIsFormBuilderOpen(true);
+                  } else {
+                    setIsFormBuilderOpen(!isFormBuilderOpen);
+                  }
+                }}
+                active={location.pathname.startsWith('/super-admin/form')}
+                suffix={(isSidebarOpen || isMobile) && (
+                  <div style={{ marginLeft: 'auto', transition: 'transform 0.3s', transform: isFormBuilderOpen ? 'rotate(180deg)' : 'rotate(0deg)' }}>
+                    <ChevronDown size={14} />
+                  </div>
+                )}
+              />
+              {(isSidebarOpen || isMobile) && isFormBuilderOpen && (
+                <div style={{ marginLeft: '24px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <SidebarItem 
+                    icon={<div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: location.pathname === ROUTES.SUPER_ADMIN_REGISTRATION_FORM ? 'var(--primary)' : '#9ca3af' }} />} 
+                    label="Registration Form" 
+                    collapsed={false} 
+                    onClick={() => navigate(ROUTES.SUPER_ADMIN_REGISTRATION_FORM)}
+                    active={location.pathname === ROUTES.SUPER_ADMIN_REGISTRATION_FORM}
+                    isSubItem
+                  />
+                  <SidebarItem 
+                    icon={<div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: location.pathname === ROUTES.SUPER_ADMIN_TEAM_FORM ? 'var(--primary)' : '#9ca3af' }} />} 
+                    label="Team Form" 
+                    collapsed={false} 
+                    onClick={() => navigate(ROUTES.SUPER_ADMIN_TEAM_FORM)}
+                    active={location.pathname === ROUTES.SUPER_ADMIN_TEAM_FORM}
+                    isSubItem
+                  />
+                </div>
+              )}
             </>
           )}
         </nav>
@@ -292,7 +338,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
         </header>
 
         {/* Scrollable Content */}
-        <main style={{ flex: 1, padding: isMobile ? '24px 16px' : '40px', overflowY: 'auto' }}>
+        <main style={{ flex: 1, padding: isMobile ? '20px 16px' : '24px 40px', overflowY: 'auto' }}>
           {children}
         </main>
       </div>
@@ -306,18 +352,18 @@ interface SidebarItemProps {
   active?: boolean;
   collapsed?: boolean;
   onClick?: () => void;
+  suffix?: React.ReactNode;
 }
 
-const SidebarItem: React.FC<SidebarItemProps> = ({ icon, label, active, collapsed, onClick }) => (
+const SidebarItem: React.FC<SidebarItemProps & { isSubItem?: boolean }> = ({ icon, label, active, collapsed, onClick, isSubItem, suffix }) => (
   <div 
     onClick={onClick}
     title={collapsed ? label : undefined}
     style={{
-
       display: 'flex',
       alignItems: 'center',
       justifyContent: collapsed ? 'center' : 'flex-start',
-      padding: '12px',
+      padding: isSubItem ? '8px 12px' : '12px',
       borderRadius: '12px',
       marginBottom: '4px',
       cursor: 'pointer',
@@ -327,11 +373,12 @@ const SidebarItem: React.FC<SidebarItemProps> = ({ icon, label, active, collapse
       position: 'relative'
     }}
   >
-    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: isSubItem ? '8px' : '12px', width: '100%' }}>
       <span style={{ display: 'flex', color: active ? 'white' : '#9ca3af' }}>{icon}</span>
       {!collapsed && (
-        <span style={{ fontSize: '0.875rem', fontWeight: active ? '600' : '500', whiteSpace: 'nowrap' }}>{label}</span>
+        <span style={{ fontSize: isSubItem ? '0.8rem' : '0.875rem', fontWeight: active ? '600' : '500', whiteSpace: 'nowrap' }}>{label}</span>
       )}
+      {!collapsed && suffix}
     </div>
   </div>
 );

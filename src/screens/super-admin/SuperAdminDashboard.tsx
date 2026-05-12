@@ -34,16 +34,39 @@ const SuperAdminDashboard: React.FC = () => {
         className="responsive-grid"
         style={{ 
           display: 'grid', 
-          gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', 
-          gap: '20px', 
-          marginBottom: '40px' 
+          gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', 
+          gap: '16px', 
+          marginBottom: '32px' 
         }}
       >
-        <StatCard icon={<Building size={24} />} value="80" label="Companies" color="#ecfdf5" iconColor="#10b981" />
-        <StatCard icon={<Users size={24} />} value="590" label="Active Users" color="#f0f9ff" iconColor="#0ea5e9" />
-        <StatCard icon={<Package size={24} />} value="9" label="Products" color="#fef2f2" iconColor="#ef4444" />
-        <StatCard icon={<Layers size={24} />} value="7" label="Categories" color="#fffbeb" iconColor="#f59e0b" />
-        <StatCard icon={<ShieldCheck size={24} />} value="704" label="Access Grants" color="#f5f3ff" iconColor="#8b5cf6" />
+        <StatCard 
+          label="TOTAL COMPANIES" 
+          value="80" 
+          subtitle="ACTIVE PARTNERS" 
+          progress={75}
+          color="var(--primary)"
+        />
+        <StatCard 
+          label="ACTIVE USERS" 
+          value="590" 
+          subtitle="TOTAL REGISTERED" 
+          progress={85}
+          color="var(--primary)"
+        />
+        <StatCard 
+          label="TOTAL PRODUCTS" 
+          value="9" 
+          subtitle="LIVE & SCHEDULED" 
+          progress={60}
+          color="var(--primary)"
+        />
+        <StatCard 
+          label="ACCESS GRANTS" 
+          value="704" 
+          subtitle="SECURITY PERMISSIONS" 
+          progress={92}
+          color="var(--primary)"
+        />
       </div>
 
       {/* Tab Navigation */}
@@ -59,8 +82,8 @@ const SuperAdminDashboard: React.FC = () => {
         scrollbarWidth: 'none'
       }}>
         <TabItem 
-          label="Clients" 
-          icon={<Building size={16} />} 
+          label="Registrations" 
+          icon={<ClipboardList size={16} />} 
           active={location.pathname === ROUTES.SUPER_ADMIN_CLIENTS || location.pathname === ROUTES.SUPER_ADMIN} 
           onClick={() => navigate(ROUTES.SUPER_ADMIN_CLIENTS)} 
         />
@@ -76,33 +99,83 @@ const SuperAdminDashboard: React.FC = () => {
   );
 };
 
-const StatCard: React.FC<{ icon: React.ReactNode; value: string; label: string; color: string; iconColor: string }> = ({ 
-  icon, value, label, color, iconColor 
+const StatCard: React.FC<{ label: string; value: string; subtitle: string; progress: number; color: string }> = ({ 
+  label, value, subtitle, progress, color 
 }) => (
   <div style={{ 
     backgroundColor: 'white', 
-    padding: '24px', 
+    padding: '14px 20px', 
     borderRadius: '16px', 
-    border: '1px solid #e5e7eb',
+    border: '1px solid #eef2f6',
     display: 'flex',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    gap: '16px'
+    boxShadow: '0 2px 4px -1px rgba(0, 0, 0, 0.02)',
+    position: 'relative',
+    overflow: 'hidden'
   }}>
-    <div style={{ 
-      width: '48px', 
-      height: '48px', 
-      backgroundColor: color, 
-      borderRadius: '12px', 
-      display: 'flex', 
-      alignItems: 'center', 
-      justifyContent: 'center',
-      color: iconColor
-    }}>
-      {icon}
+    <div style={{ flex: 1 }}>
+      <div style={{ 
+        fontSize: '0.65rem', 
+        fontWeight: '800', 
+        color: color, 
+        textTransform: 'uppercase', 
+        letterSpacing: '0.05em',
+        marginBottom: '8px'
+      }}>
+        {label}
+      </div>
+      <div style={{ 
+        fontSize: '1.4rem', 
+        fontWeight: '800', 
+        color: '#1e293b', 
+        lineHeight: 1,
+        marginBottom: '4px',
+        fontFamily: "'Plus Jakarta Sans', sans-serif"
+      }}>
+        {value}
+      </div>
+      <div style={{ 
+        fontSize: '0.6rem', 
+        color: '#94a3b8', 
+        fontWeight: '700',
+        textTransform: 'uppercase',
+        letterSpacing: '0.025em'
+      }}>
+        {subtitle}
+      </div>
+      <div style={{ 
+        width: '16px', 
+        height: '2px', 
+        backgroundColor: color, 
+        marginTop: '8px',
+        borderRadius: '2px' 
+      }} />
     </div>
-    <div>
-      <div style={{ fontSize: '1.5rem', fontWeight: '800', lineHeight: 1 }}>{value}</div>
-      <div style={{ fontSize: '0.875rem', color: '#6b7280', marginTop: '4px' }}>{label}</div>
+
+    {/* Circular Progress Indicator */}
+    <div style={{ position: 'relative', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+      <svg width="36" height="36" viewBox="0 0 36 36">
+        <circle 
+          cx="18" cy="18" r="15" 
+          fill="none" 
+          stroke="#f1f5f9" 
+          strokeWidth="3" 
+        />
+        <circle 
+          cx="18" cy="18" r="15" 
+          fill="none" 
+          stroke={color} 
+          strokeWidth="3" 
+          strokeDasharray={`${2 * Math.PI * 15 * (progress / 100)} ${2 * Math.PI * 15}`}
+          strokeDashoffset="0"
+          strokeLinecap="round"
+          transform="rotate(-90 18 18)"
+        />
+      </svg>
+      <div style={{ position: 'absolute', fontSize: '0.55rem', fontWeight: '800', color: '#94a3b8' }}>
+        {progress}%
+      </div>
     </div>
   </div>
 );

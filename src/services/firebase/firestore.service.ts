@@ -78,7 +78,7 @@ export const firestoreService = {
 
   // Save Dynamic Registration Data
   saveRegistration: async (data: any) => {
-    const regRef = doc(collection(db, 'register'));
+    const regRef = doc(collection(db, 'registrations'));
     const uid = regRef.id;
     await setDoc(regRef, {
       ...data,
@@ -87,5 +87,15 @@ export const firestoreService = {
       submittedAt: serverTimestamp(),
     });
     return uid;
+  },
+
+  // Get all registrations
+  getRegistrations: async () => {
+    const q = query(collection(db, 'registrations'));
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({ 
+      id: doc.id, 
+      ...doc.data() 
+    }));
   }
 };

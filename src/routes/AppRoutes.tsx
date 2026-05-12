@@ -19,7 +19,7 @@ import AdminDashboard from '@screens/admin/AdminDashboard';
 import SuperAdminDashboard from '@screens/super-admin/SuperAdminDashboard';
 
 // Lazy load remaining complex modules
-const ClientsView = lazy(() => import('@screens/super-admin/ClientsView'));
+const Registrations = lazy(() => import('@screens/super-admin/Registrations'));
 const FormBuilder = lazy(() => import('@screens/super-admin/components/FormBuilder'));
 const AppsScreen = lazy(() => import('@screens/apps/AppsScreen'));
 const TeamScreen = lazy(() => import('@screens/team/TeamScreen'));
@@ -45,12 +45,15 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles 
 
 const PublicRoute: React.FC<{ 
   children: React.ReactNode; 
-  layoutProps?: { showThemeToggle?: boolean; showBackButton?: boolean; isFullPage?: boolean } 
-}> = ({ children, layoutProps }) => {
+  layoutProps?: { showThemeToggle?: boolean; showBackButton?: boolean; isFullPage?: boolean; headerContent?: React.ReactNode };
+  noLayout?: boolean;
+}> = ({ children, layoutProps, noLayout = false }) => {
   const { user, loading } = useAuth();
   
 
   if (user) return <Navigate to={ROUTES.DASHBOARD} replace />;
+  
+  if (noLayout) return <>{children}</>;
   
   return <AuthLayout {...layoutProps}>{children}</AuthLayout>;
 };
@@ -65,7 +68,7 @@ export const AppRoutes = () => {
         <Route 
           path={ROUTES.REGISTER} 
           element={
-            <PublicRoute layoutProps={{ showThemeToggle: false, showBackButton: false, isFullPage: true }}>
+            <PublicRoute noLayout={true}>
               <Register />
             </PublicRoute>
           } 
@@ -111,7 +114,7 @@ export const AppRoutes = () => {
           } 
         >
           <Route index element={<Navigate to={ROUTES.SUPER_ADMIN_CLIENTS} replace />} />
-          <Route path="client" element={<ClientsView />} />
+          <Route path="registration" element={<Registrations />} />
         </Route>
 
         <Route 

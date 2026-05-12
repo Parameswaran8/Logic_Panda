@@ -53,7 +53,7 @@ export const OTPInput: React.FC<OTPInputProps> = ({ value, onChange, disabled })
     <div style={{ 
       display: 'flex', 
       justifyContent: 'center', 
-      gap: '12px',
+      gap: '20px',
       marginTop: '10px'
     }}>
       {otpArray.map((digit, index) => (

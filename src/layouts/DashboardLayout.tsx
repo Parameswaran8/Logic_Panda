@@ -67,7 +67,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
   const toggleMobileMenu = () => setIsMobileMenuOpen(!isMobileMenuOpen);
 
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f9fafb', color: '#111827' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f9fafb', color: '#111827', maxWidth: '100vw' }}>
       {/* Mobile Overlay */}
       {isMobile && isMobileMenuOpen && (
         <div 
@@ -203,7 +203,7 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
                 label="Super Admin" 
                 collapsed={!isSidebarOpen && !isMobile} 
                 onClick={() => navigate(ROUTES.SUPER_ADMIN_CLIENTS)}
-                active={location.pathname.startsWith('/super-admin/client')}
+                active={location.pathname.startsWith('/super-admin/registration')}
               />
               <SidebarItem 
                 icon={<ClipboardList size={20} />} 
@@ -297,11 +297,13 @@ export const DashboardLayout: React.FC<{ children: React.ReactNode }> = ({ child
 
       {/* Main Content Area */}
       <div style={{ 
-        flex: 1, 
+        flex: '1 1 0%', 
         display: 'flex', 
         flexDirection: 'column', 
         marginLeft: isMobile ? '0px' : sidebarWidth,
-        transition: 'margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
+        transition: 'margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+        maxWidth: `calc(100vw - ${isMobile ? '0px' : sidebarWidth})`,
+        overflowX: 'hidden'
       }}>
         {/* Top Header */}
         <header style={{ 

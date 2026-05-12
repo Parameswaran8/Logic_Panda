@@ -57,19 +57,7 @@ const Login: React.FC = () => {
         onClose={() => setError(null)}
       />
 
-      <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
-        <div style={{ 
-          padding: '12px', 
-          backgroundColor: '#f4f8ec', 
-          borderRadius: '16px', 
-          color: '#8cb02c',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center'
-        }}>
-          <ClipboardList size={28} strokeWidth={2.5} />
-        </div>
-      </div>
+      <div style={{ height: '40px' }} />
 
       <div style={{ textAlign: 'center', marginBottom: '28px' }}>
         <h2 style={{ 
@@ -94,13 +82,7 @@ const Login: React.FC = () => {
             type="email"
             placeholder="you@company.com"
             {...register('email')}
-            style={{ 
-              backgroundColor: '#ffffff', 
-              border: '1px solid #e2e8f0',
-              borderRadius: '10px',
-              padding: '10px 14px',
-              fontSize: '0.875rem'
-            }}
+            className="input-field"
           />
         </div>
         
@@ -110,13 +92,8 @@ const Login: React.FC = () => {
             type={showPassword ? 'text' : 'password'}
             placeholder="••••••••"
             {...register('password')}
-            style={{ 
-              backgroundColor: '#ffffff', 
-              border: '1px solid #e2e8f0',
-              borderRadius: '10px',
-              padding: '10px 42px 10px 14px',
-              fontSize: '0.875rem'
-            }}
+            className="input-field"
+            style={{ paddingRight: '42px' }}
           />
           <button
             type="button"

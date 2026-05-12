@@ -9,6 +9,7 @@ import { firestoreService } from '@services/firebase/firestore.service';
 import { ROUTES, ROLES } from '@constants/index';
 import { Input } from '@components/ui/Input';
 import { Button } from '@components/ui/Button';
+import { AuthLayout } from '@layouts/AuthLayout';
 
 const step1Schema = z.object({
   email: z.string().email('Invalid email address'),
@@ -157,18 +158,8 @@ const Register: React.FC = () => {
     const hasError = !!errors[fieldId];
     
     const inputStyle = {
-      height: '42px',
-      fontSize: '0.8125rem',
-      width: '100%',
-      borderRadius: '10px',
-      border: hasError ? '1px solid #ef4444' : '1px solid #e2e8f0',
-      padding: '0 12px',
-      backgroundColor: '#ffffff',
-      color: '#0f172a',
-      outline: 'none',
-      transition: 'all 0.2s ease',
-      boxSizing: 'border-box' as const,
       boxShadow: hasError ? '0 0 0 4px rgba(239, 68, 68, 0.1)' : 'none',
+      borderColor: hasError ? '#ef4444' : '#e2e8f0',
     };
 
     const isShrink = field.shrink && !field.moveToNewLine;
@@ -236,7 +227,12 @@ const Register: React.FC = () => {
                       transition: 'all 0.2s' 
                     }}
                   >
-                    <span style={{ color: selectedValue ? '#334155' : '#94a3b8', fontWeight: '400' }}>
+                    <span style={{ 
+                      color: selectedValue ? '#0f172a' : '#94a3b8', 
+                      fontWeight: '400',
+                      fontSize: '0.8rem',
+                      fontFamily: "'Inter', sans-serif"
+                    }}>
                       {selectedValue || field.placeholder || 'Please Select'}
                     </span>
                     {IconMap.ChevronDown && React.createElement(IconMap.ChevronDown, { 
@@ -283,8 +279,8 @@ const Register: React.FC = () => {
                               gap: '10px',
                               backgroundColor: isSelected ? '#749232' : 'transparent',
                               color: isSelected ? 'white' : '#475569',
-                              fontSize: '0.79rem',
-                              fontWeight: isSelected ? '400' : '400',
+                              fontSize: '0.875rem',
+                              fontWeight: isSelected ? '500' : '400',
                               transition: 'all 0.1s ease'
                             }}
                           >
@@ -305,7 +301,8 @@ const Register: React.FC = () => {
           <textarea 
             placeholder={field.placeholder || field.label}
             {...register(fieldId, { required: field.required })}
-            style={{ ...inputStyle, height: 'auto', minHeight: '100px', padding: '10px 12px', resize: 'vertical', backgroundColor: '#ffffff' }}
+            className="input-field"
+            style={{ ...inputStyle, height: 'auto', minHeight: '100px', resize: 'vertical' }}
           />
         ) : fieldType === 'radio' || fieldType === 'checkbox' ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
@@ -320,7 +317,7 @@ const Register: React.FC = () => {
           <div style={{ textAlign: field.alignment as any, marginBottom: '16px', marginTop: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', justifyContent: field.alignment === 'center' ? 'center' : field.alignment === 'right' ? 'flex-end' : 'flex-start' }}>
               {renderLabelIcon(field)}
-              <h2 style={{ fontSize: field.size === 'large' ? '1.5rem' : '1.25rem', fontWeight: '700', color: '#0f172a', margin: 0, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+              <h2 className="text-lg md:text-xl font-bold text-slate-900 m-0 font-['Plus_Jakarta_Sans']">
                 {field.label}
               </h2>
             </div>
@@ -335,7 +332,8 @@ const Register: React.FC = () => {
             type={fieldType === 'number' ? 'number' : 'text'} 
             placeholder={field.placeholder || field.label} 
             {...register(fieldId, { required: field.required })}
-            style={{ ...inputStyle, backgroundColor: '#ffffff' }}
+            className="input-field"
+            style={inputStyle}
           />
         )}
       </div>
@@ -388,7 +386,29 @@ const Register: React.FC = () => {
   const currentScreen = currentScreenId ? registrationForm?.structure?.screens[currentScreenId] : null;
 
   return (
-    <div style={{ minHeight: '100vh', width: '100%', backgroundColor: '#f9fafb', display: 'flex', flexDirection: 'column', fontFamily: "'Inter', sans-serif" }}>
+    <AuthLayout 
+      isFullPage={true} 
+      showThemeToggle={true} 
+      showBackButton={true}
+      backButtonLabel="Back"
+      onBackClick={() => {
+        if (step === 1) {
+          if (isOtpSent) {
+            setIsOtpSent(false);
+          } else {
+            navigate('/');
+          }
+        } else {
+          setStep(prev => prev - 1);
+        }
+      }}
+      headerContent={
+        <RegistrationStepper 
+          currentStep={isSubmitted ? registrationScreens.length + 2 : step} 
+          registrationScreens={registrationScreens} 
+        />
+      }
+    >
       <NotificationPopup 
         isOpen={!!error || !!success}
         message={error || success || ''}
@@ -397,45 +417,23 @@ const Register: React.FC = () => {
       />
       <MainLoader isLoading={isLoading} title={isOtpSent ? "Verifying" : "Processing"} subtitle="Please wait..." />
 
-      <nav style={{ 
-        padding: '12px 40px', 
-        backgroundColor: 'rgba(255, 255, 255, 0.7)', 
-        backdropFilter: 'blur(12px)',
-        borderBottom: '1px solid rgba(241, 245, 249, 0.5)', 
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'space-between', 
-        position: 'absolute', 
-        top: 0, 
-        left: 0,
-        right: 0,
-        zIndex: 100 
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: '220px' }}>
-          <div style={{ padding: '6px', backgroundColor: '#f4f8ec', borderRadius: '8px', color: '#749232' }}>
-             {IconMap.CheckCircle2 && React.createElement(IconMap.CheckCircle2, { size: 18, strokeWidth: 2.5 })}
-          </div>
-          <div style={{ fontSize: '0.9375rem', fontWeight: '800', color: '#0f172a', fontFamily: "'Plus Jakarta Sans', sans-serif" }}>Logic Panda</div>
-        </div>
-        <div style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
-          <RegistrationStepper 
-            currentStep={isSubmitted ? registrationScreens.length + 2 : step} 
-            registrationScreens={registrationScreens} 
-          />
-        </div>
-        <div style={{ minWidth: '220px' }}></div>
-      </nav>
-
-      <main style={{ 
+      <main className="auth-main-content" style={{ 
         flex: 1, 
         display: 'flex', 
         flexDirection: 'column', 
         alignItems: 'center', 
         justifyContent: 'center', 
         padding: '20px', 
-        paddingTop: '70px',
+        paddingTop: '60px',
         backgroundColor: 'transparent' 
       }}>
+        <style>{`
+          @media (max-width: 800px) {
+            .auth-main-content {
+              padding-top: 130px !important;
+            }
+          }
+        `}</style>
         {isSubmitted ? (
           <motion.div 
             initial={{ opacity: 0, y: 20 }}
@@ -468,14 +466,7 @@ const Register: React.FC = () => {
               </div>
             </div>
             
-            <h1 style={{ 
-              fontSize: '1.5rem', 
-              fontWeight: '800', 
-              color: '#1e293b', 
-              marginBottom: '8px', 
-              fontFamily: "'Plus Jakarta Sans', sans-serif",
-              letterSpacing: '-0.02em'
-            }}>
+            <h1 className="text-xl md:text-2xl font-extrabold text-slate-800 mb-2 font-['Plus_Jakarta_Sans'] tracking-tight">
               You're All Set!
             </h1>
             
@@ -559,13 +550,13 @@ const Register: React.FC = () => {
             </div>
           </motion.div>
         ) : step === 1 ? (
-          <div style={{ width: '100%', maxWidth: '440px', textAlign: 'center' }}>
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '24px' }}>
+          <div style={{ width: '100%', maxWidth: '440px', textAlign: 'center', display: 'flex', flexDirection: 'column', gap: '0.7rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'center'}}>
               <div style={{ padding: '18px', backgroundColor: '#f4f8ec', borderRadius: '20px', color: '#8cb02c' }}>
                 {IconMap.Sparkles && React.createElement(IconMap.Sparkles, { size: 32 })}
               </div>
             </div>
-            <h2 className="auth-heading" style={{ fontSize: '1.375rem', fontWeight: '800', color: '#0f172a', marginBottom: '8px' }}>Welcome Aboard!</h2>
+            <h2 className="auth-heading text-lg md:text-xl font-extrabold text-slate-900">Welcome Aboard!</h2>
             <div className="auth-form-card" style={{ backgroundColor: '#ffffff', padding: '36px', borderRadius: '20px', boxShadow: '0 15px 30px -10px rgba(0,0,0,0.05)', border: '1px solid #f1f5f9', textAlign: 'left' }}>
               <form onSubmit={handleSubmit(onSubmit)}>
                 <div style={{ marginBottom: '20px' }}>
@@ -579,6 +570,7 @@ const Register: React.FC = () => {
                 </div>
                 {isOtpSent && (
                   <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: '24px' }}>
+                    <label style={{ display: 'block', fontSize: '0.675rem', fontWeight: '700', color: '#94a3b8', marginBottom: '10px' }}>VERIFICATION CODE</label>
                     <OTPInput value={verificationCode} onChange={setVerificationCode} disabled={isLoading} />
                   </motion.div>
                 )}
@@ -618,6 +610,25 @@ const Register: React.FC = () => {
                     )}
                   </div>
                 )}
+                
+                <div style={{ textAlign: 'center', marginTop: '24px' }}>
+                  <p style={{ fontSize: '0.875rem', color: '#64748b', fontWeight: '500' }}>
+                    Already have an account?{' '}
+                    <Link 
+                      to="/login" 
+                      style={{ 
+                        color: '#749232', 
+                        fontWeight: '700', 
+                        textDecoration: 'none',
+                        transition: 'color 0.2s ease'
+                      }}
+                      onMouseOver={(e) => e.currentTarget.style.color = '#4d7c0f'}
+                      onMouseOut={(e) => e.currentTarget.style.color = '#749232'}
+                    >
+                      Login
+                    </Link>
+                  </p>
+                </div>
               </form>
             </div>
           </div>
@@ -626,16 +637,10 @@ const Register: React.FC = () => {
             width: '100%', 
             maxWidth: '640px', 
             textAlign: 'center',
-            animation: 'fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1)' 
+            animation: 'fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1)',
+            position: 'relative'
           }}>
-            <h2 className="auth-heading" style={{ 
-              fontSize: '1.375rem', 
-              fontWeight: '700', 
-              color: '#0f172a', 
-              marginBottom: '8px', 
-              fontFamily: "'Plus Jakarta Sans', sans-serif",
-              letterSpacing: '-0.02em'
-            }}>
+            <h2 className="auth-heading text-lg md:text-xl font-bold text-slate-900 mb-2 font-['Plus_Jakarta_Sans'] tracking-tight">
               {currentScreen.title}
             </h2>
             <p style={{ fontSize: '1rem', color: '#64748b', marginBottom: '27px', fontWeight: '700' }}>
@@ -709,30 +714,7 @@ const Register: React.FC = () => {
 
 
       </main>
-
-      <style>{`
-        @keyframes fadeIn {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @media (max-width: 768px) {
-          .form-grid {
-            grid-template-columns: 1fr !important;
-            gap: 16px !important;
-          }
-          .form-card, .auth-form-card {
-            padding: 20px !important;
-            border-radius: 16px !important;
-          }
-          .form-field {
-            grid-column: span 1 !important;
-          }
-          .auth-heading {
-            font-size: 1.125rem !important;
-          }
-        }
-      `}</style>
-    </div>
+    </AuthLayout>
   );
 };
 

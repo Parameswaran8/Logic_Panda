@@ -23,10 +23,13 @@ export const RegistrationStepper: React.FC<RegistrationStepperProps> = ({ curren
       alignItems: 'center', 
       justifyContent: 'center', 
       gap: '8px',
-      flexWrap: 'wrap'
+      flexWrap: 'nowrap'
     }}>
       <style>{`
-        @media (max-width: 640px) {
+        .stepper-step {
+          white-space: nowrap;
+        }
+        @media (max-width: 955px) {
           .stepper-step { display: none !important; }
           .stepper-step.active { display: flex !important; }
           .stepper-divider { display: none !important; }

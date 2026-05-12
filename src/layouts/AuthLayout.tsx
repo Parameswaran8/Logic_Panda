@@ -1,6 +1,6 @@
 import React from 'react';
 import { ThemeToggle } from '@components/common/ThemeToggle';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 interface AuthLayoutProps {
@@ -8,13 +8,19 @@ interface AuthLayoutProps {
   showThemeToggle?: boolean;
   showBackButton?: boolean;
   isFullPage?: boolean;
+  headerContent?: React.ReactNode;
+  backButtonLabel?: string;
+  onBackClick?: () => void;
 }
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ 
   children, 
   showThemeToggle = true, 
   showBackButton = true,
-  isFullPage = false
+  isFullPage = false,
+  headerContent,
+  backButtonLabel = "Back",
+  onBackClick
 }) => {
   const navigate = useNavigate();
 
@@ -31,7 +37,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
       fontFamily: "'Plus Jakarta Sans', sans-serif"
     }}>
       {/* SaaS Background Elements - Matching Image Reference */}
-      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden', zIndex: 0 }}>
         {/* Soft Ambient Blobs - Top Left & Bottom Right */}
         <div style={{ position: 'absolute', top: '-15%', left: '-10%', width: '600px', height: '600px', background: 'radial-gradient(circle, rgba(132, 204, 22, 0.08) 0%, transparent 70%)', filter: 'blur(60px)' }} />
         <div style={{ position: 'absolute', bottom: '-20%', right: '-15%', width: '800px', height: '800px', background: 'radial-gradient(circle, rgba(132, 204, 22, 0.06) 0%, transparent 70%)', filter: 'blur(80px)' }} />
@@ -57,14 +63,55 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
         <div style={{ position: 'absolute', bottom: '45%', right: '35%', width: 0, height: 0, borderLeft: '5px solid transparent', borderRight: '5px solid transparent', borderBottom: '9px solid rgba(101, 163, 13, 0.15)', transform: 'rotate(140deg)' }} />
       </div>
 
-      {/* Back Button */}
+      {/* Consistent Header Header */}
+      <nav className="auth-header" style={{ 
+        padding: '12px 40px', 
+        backgroundColor: 'rgba(255, 255, 255, 0.7)', 
+        backdropFilter: 'blur(12px)',
+        borderBottom: '1px solid rgba(241, 245, 249, 0.5)', 
+        display: 'flex', 
+        alignItems: 'center', 
+        justifyContent: 'space-between', 
+        position: 'absolute', 
+        top: 0, 
+        left: 0,
+        right: 0,
+        zIndex: 100 
+      }}>
+        <div 
+          onClick={() => navigate('/')}
+          style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer' }}
+        >
+          <div style={{ padding: '6px', backgroundColor: '#f4f8ec', borderRadius: '8px', color: '#749232' }}>
+             <CheckCircle2 size={18} strokeWidth={2.5} />
+          </div>
+          <div className="text-lg md:text-2xl font-extrabold text-slate-900 font-['Plus_Jakarta_Sans']">Logic Panda</div>
+        </div>
+
+        <div className="header-center" style={{ flex: 1, display: 'flex', justifyContent: 'center' }}>
+          {headerContent}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '20px' }}>
+          {showThemeToggle && <ThemeToggle />}
+        </div>
+      </nav>
+
+      {/* Mobile Header Content Area */}
+      {headerContent && (
+        <div className="mobile-header-content">
+          {headerContent}
+        </div>
+      )}
+
+      {/* Back Button (Optional, if needed elsewhere) */}
       {showBackButton && (
         <button 
-          onClick={() => navigate('/')}
+          onClick={onBackClick || (() => navigate('/'))}
           style={{
             position: 'absolute',
-            top: '32px',
-            left: '32px',
+            top: '92px',
+            left: '40px',
             display: 'flex',
             alignItems: 'center',
             gap: '8px',
@@ -90,19 +137,12 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
           }}
         >
           <ArrowLeft size={20} strokeWidth={2.5} />
-          Back to Home
+          {backButtonLabel}
         </button>
       )}
 
-      {/* Theme Toggle Top Right */}
-      {showThemeToggle && (
-        <div style={{ position: 'absolute', top: '24px', right: '24px', zIndex: 100 }}>
-          <ThemeToggle />
-        </div>
-      )}
-
       {isFullPage ? (
-        <div style={{ width: '100%', height: '100%', position: 'relative', zIndex: 10 }}>
+        <div style={{ width: '100%', height: '100%', position: 'relative' }}>
           {children}
         </div>
       ) : (
@@ -118,7 +158,6 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             border: '1px solid rgba(255, 255, 255, 0.5)',
             boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.03)',
             position: 'relative',
-            zIndex: 10,
             animation: 'fadeIn 0.6s cubic-bezier(0.16, 1, 0.3, 1)'
           }}
         >
@@ -136,6 +175,31 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             padding: 24px !important;
             margin: 16px;
             border-radius: 24px !important;
+          }
+          .auth-header {
+            padding: 12px 16px !important;
+          }
+        }
+        @media (max-width: 800px) {
+          .header-center {
+            display: none !important;
+          }
+          .mobile-header-content {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            top: 72px;
+            left: 0;
+            right: 0;
+            z-index: 90;
+            padding: 10px;
+            animation: fadeIn 0.4s ease-out;
+          }
+        }
+        @media (min-width: 801px) {
+          .mobile-header-content {
+            display: none !important;
           }
         }
         input:-webkit-autofill,
